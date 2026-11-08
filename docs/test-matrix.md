@@ -73,6 +73,26 @@ Verifica manuale con `cargo run --release`; la logica della cronologia ha anche 
 
 ---
 
+## Area: F4 — Eliminazione sicura (it-04)
+
+Verificata sull'app reale su una cartella temporanea; la logica ha anche test automatici (`cargo test protezione`, `tests/eliminazione.rs`).
+
+| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
+|----|-------------|--------------|-------|-----------------|-------|------|
+| TC-F4-01 | Sposta nel Cestino | scansione di una cartella di prova | click destro su un file → Sposta nel Cestino → conferma | file fuori dalla cartella, in `~/.Trash`; blocco sparito, totale ridotto, nessuna riscansione | ✅ | verificato anche da test automatico |
+| TC-F4-02 | Eliminazione definitiva | come sopra | click destro su una cartella → Elimina definitivamente → spunta la casella → conferma | cartella eliminata dal disco; pulsante disattivato prima della casella | ✅ | |
+| TC-F4-03 | Annulla | dialog aperto | premi Annulla | nulla eliminato, dialog chiuso | ✅ | provato su `Library` della Home |
+| TC-F4-04 | Percorso protetto | scansione di `/Users` | click destro sulla Home | Cestino ed Elimina disabilitati | ✅ | `/`, `/System`, `/usr/bin` coperti da unit test e `tests/eliminazione.rs` |
+| TC-F4-05 | Protezione nel thread | — | `delete_path` su `/`, `/System`, Home | errore "Percorso protetto", nulla toccato | ✅ | test automatico |
+| TC-F4-06 | Symlink non seguito | link a una cartella | elimina il link | sparisce il link, il bersaglio resta | ✅ | test automatico |
+| TC-F4-07 | Elemento già sparito | file rimosso da fuori | elimina | nessun errore, vista aggiornata | ✅ | test automatico (`AlreadyGone`) |
+| TC-F4-08 | Apri nel Finder | elemento selezionato | click destro → Apri nel Finder | Finder si apre con l'elemento | ✅ | Finder aperto su `Utenti` |
+| TC-F4-09 | Click destro nel vuoto o su "altri" | blocco "altri" | click destro | menu non si apre | 🔄 | non provato nella UI: serve una cartella con più di 50 elementi |
+| TC-F4-10 | Eliminare durante la scansione | scansione in corso | click destro | voci di eliminazione disabilitate | 🔄 | la scansione di `/Users` è finita prima del click; coperto solo dal codice (`can_delete_selected`) |
+| TC-F4-11 | Cronologia dopo eliminazione | cartella eliminata presente in Avanti/Indietro | elimina e premi Avanti | l'id eliminato non è più in cronologia | ✅ | unit test `l_eliminazione_aggiorna_albero_cronologia_e_selezione` |
+
+---
+
 ## Casi limite (cross-feature)
 
 <!-- Scenari che coinvolgono più funzionalità o che testano i confini del sistema.

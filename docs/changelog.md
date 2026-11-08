@@ -24,6 +24,9 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Finestra egui: scelta cartella (campo, Sfoglia, trascinamento, Scansiona tutto), scansione annullabile e treemap che si aggiorna in tempo reale
 - Navigazione: doppio click per entrare nelle cartelle, Indietro/Avanti/Su e breadcrumb cliccabile
 - Selezione dei blocchi con nome, dimensione e percentuale; blocco "altri" oltre i 50 elementi
+- Eliminazione dal menu contestuale (click destro): Sposta nel Cestino, Elimina definitivamente (con casella di conferma) e Apri nel Finder
+- Protezioni: `/`, figli di `/` e `/Users`, cartelle di sistema, Home e antenati non eliminabili, controllo anche nel thread
+- L'albero e il totale si aggiornano dopo l'eliminazione senza riscansione
 
 ### Modificato
 - App rinominata in MacDirViews

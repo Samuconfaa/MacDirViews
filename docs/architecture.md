@@ -262,3 +262,5 @@ L'architettura consente di:
 | 08/11/2026 | Cloni APFS non deduplicati | non rilevabili con `stat`; documentato | API `clonefile` specifiche |
 | 08/11/2026 | Crate con `lib.rs` + `main.rs`; walker con `std::thread::scope` e `crossbeam` (senza `rayon`); `DirTree` in arena con id `u32` | test di integrazione, meno dipendenze, nessuna mappa dei percorsi | solo binario, `rayon`, `Rc` per nodo |
 | 08/11/2026 | Lo scanner pubblica i nodi nell'albero condiviso a ogni batch; la UI copia al massimo 51 elementi con `refresh()` | treemap live senza copie O(n) né lock durante il disegno | snapshot periodici dell'albero |
+| 08/11/2026 | `system/deletion.rs` con `delete_path` (protezione, `symlink_metadata`, Cestino o rimozione) fuori dalla UI; Cestino via `trash` con `NSFileManager` su macOS | testabile senza UI; evita il permesso di automazione del Finder | `osascript`, logica nel thread in `actions` |
+| 08/11/2026 | `DirTree::remove` stacca il nodo e sottrae la dimensione agli antenati senza compattare l'arena | id stabili per cronologia e selezione, costo O(profondità) | ricompattare l'albero, riscansione |
