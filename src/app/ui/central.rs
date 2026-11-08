@@ -53,6 +53,17 @@ fn show_treemap(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
     };
     let block_at = |pos: egui::Pos2| blocks.iter().find(|block| screen_rect(&block.rect).contains(pos));
 
+    if response.double_clicked() {
+        let target = response.interact_pointer_pos().and_then(block_at).and_then(|block| {
+            let item = &app.items[block.id as usize];
+            item.id.filter(|_| item.is_dir)
+        });
+        if let Some(id) = target {
+            app.navigate_to(id);
+            ui.ctx().request_repaint();
+            return;
+        }
+    }
     if response.clicked() {
         if let Some(pos) = response.interact_pointer_pos() {
             app.selected = block_at(pos).map(|block| selection_for(&app.items[block.id as usize]));

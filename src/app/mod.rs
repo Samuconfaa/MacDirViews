@@ -28,6 +28,13 @@ pub enum Selection {
     Others,
 }
 
+/// Una cartella del percorso mostrato nel breadcrumb.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BreadcrumbEntry {
+    pub id: u32,
+    pub name: String,
+}
+
 /// Stato dell'applicazione e controller: la UI legge i campi e chiama i metodi di `actions`.
 pub struct MacDirViewsApp {
     pub path_input: String,
@@ -44,6 +51,14 @@ pub struct MacDirViewsApp {
     pub error_message: Option<String>,
     pub has_data: bool,
     pub is_empty: bool,
+    /// Vero quando una scansione è terminata senza essere interrotta.
+    pub scan_finished: bool,
+
+    /// Cartella mostrata dalla treemap e cronologia di navigazione (id dei nodi, stabili per scansione).
+    pub current_dir: u32,
+    pub back_stack: Vec<u32>,
+    pub forward_stack: Vec<u32>,
+    pub breadcrumb: Vec<BreadcrumbEntry>,
 
     /// Copia locale dei dati da disegnare: aggiornata da `refresh()`, mai il lock dell'albero.
     pub items: Vec<TreemapItem>,
@@ -66,6 +81,11 @@ impl MacDirViewsApp {
             error_message: None,
             has_data: false,
             is_empty: false,
+            scan_finished: false,
+            current_dir: ROOT_ID,
+            back_stack: Vec::new(),
+            forward_stack: Vec::new(),
+            breadcrumb: Vec::new(),
             items: Vec::new(),
             total_size: 0,
             selected: None,
@@ -91,5 +111,3 @@ impl Default for MacDirViewsApp {
     }
 }
 
-/// Il nodo mostrato dalla treemap. In it-03 diventerà la cartella corrente di navigazione.
-pub const VIEW_ROOT: u32 = ROOT_ID;

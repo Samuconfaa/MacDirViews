@@ -128,6 +128,18 @@ impl DirTree {
         names.iter().rev().collect()
     }
 
+    /// Nodi dalla radice fino a `id` incluso (utile per il breadcrumb).
+    pub fn ancestors(&self, id: u32) -> Vec<u32> {
+        let mut chain = Vec::new();
+        let mut current = id;
+        while current != NO_PARENT {
+            chain.push(current);
+            current = self.node(current).parent;
+        }
+        chain.reverse();
+        chain
+    }
+
     /// Figli ordinati per dimensione decrescente (a parità, per nome).
     pub fn children_by_size(&self, id: u32) -> Vec<u32> {
         let mut children = self.node(id).children.clone();
@@ -162,6 +174,13 @@ mod tests {
     #[test]
     fn ricostruisce_il_percorso() {
         assert_eq!(sample().path_of(2), PathBuf::from("/radice/a/f1"));
+    }
+
+    #[test]
+    fn la_catena_degli_antenati_parte_dalla_radice() {
+        let tree = sample();
+        assert_eq!(tree.ancestors(2), vec![0, 1, 2]);
+        assert_eq!(tree.ancestors(0), vec![0]);
     }
 
     #[test]

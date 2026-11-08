@@ -7,6 +7,10 @@ pub const BTN_BROWSE: &str = "Sfoglia…";
 pub const BTN_SCAN: &str = "Scansiona";
 pub const BTN_STOP: &str = "Ferma";
 pub const BTN_SCAN_ALL: &str = "Scansiona tutto";
+pub const BTN_BACK: &str = "Indietro";
+pub const BTN_FORWARD: &str = "Avanti";
+pub const BTN_UP: &str = "Su";
+pub const BREADCRUMB_SEPARATOR: &str = "›";
 pub const BROWSE_TITLE: &str = "Scegli la cartella da scansionare";
 
 pub const STATUS_READY: &str = "Pronto";
