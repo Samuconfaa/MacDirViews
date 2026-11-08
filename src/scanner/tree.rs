@@ -1,0 +1,145 @@
+use std::path::PathBuf;
+
+pub const ROOT_ID: u32 = 0;
+pub const NO_PARENT: u32 = u32::MAX;
+
+#[derive(Debug, Clone)]
+pub struct DirNode {
+    /// Nome del nodo; per la radice è il percorso completo scansionato.
+    pub name: String,
+    pub parent: u32,
+    pub is_dir: bool,
+    /// Dimensione reale su disco del solo nodo (senza figli).
+    pub own_size: u64,
+    /// Dimensione cumulativa: `own_size` più quella di tutti i discendenti.
+    pub size: u64,
+    pub children: Vec<u32>,
+}
+
+impl DirNode {
+    pub fn new(name: String, parent: u32, is_dir: bool, own_size: u64) -> Self {
+        Self { name, parent, is_dir, own_size, size: own_size, children: Vec::new() }
+    }
+}
+
+/// Albero delle cartelle in un'arena: i nodi si riferiscono tra loro per indice (`u32`).
+/// Il nodo 0 è la radice.
+#[derive(Debug, Clone)]
+pub struct DirTree {
+    nodes: Vec<DirNode>,
+}
+
+impl DirTree {
+    /// Costruisce l'albero da nodi con `parent` valorizzato (`nodes[0]` è la radice):
+    /// collega i figli e calcola le dimensioni cumulative.
+    pub fn from_nodes(nodes: Vec<DirNode>) -> Self {
+        let mut tree = Self { nodes };
+        tree.link_children();
+        tree.rebuild_cumulative_sizes();
+        tree
+    }
+
+    fn link_children(&mut self) {
+        for node in &mut self.nodes {
+            node.children.clear();
+        }
+        for id in 1..self.nodes.len() {
+            let parent = self.nodes[id].parent;
+            if parent != NO_PARENT {
+                self.nodes[parent as usize].children.push(id as u32);
+            }
+        }
+    }
+
+    /// Ricalcola `size` di ogni nodo da `own_size` e dai figli, senza ricorsione.
+    pub fn rebuild_cumulative_sizes(&mut self) {
+        let mut order = Vec::with_capacity(self.nodes.len());
+        let mut stack = vec![ROOT_ID];
+        while let Some(id) = stack.pop() {
+            order.push(id);
+            stack.extend_from_slice(&self.nodes[id as usize].children);
+        }
+        for &id in order.iter().rev() {
+            let node = &self.nodes[id as usize];
+            let total = node.own_size
+                + node.children.iter().map(|&child| self.nodes[child as usize].size).sum::<u64>();
+            self.nodes[id as usize].size = total;
+        }
+    }
+
+    pub fn node(&self, id: u32) -> &DirNode {
+        &self.nodes[id as usize]
+    }
+
+    pub fn len(&self) -> usize {
+        self.nodes.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.nodes.is_empty()
+    }
+
+    pub fn total_size(&self) -> u64 {
+        self.nodes.first().map_or(0, |root| root.size)
+    }
+
+    /// Percorso completo di un nodo, ricostruito risalendo fino alla radice.
+    pub fn path_of(&self, id: u32) -> PathBuf {
+        let mut names = Vec::new();
+        let mut current = id;
+        while current != NO_PARENT {
+            let node = self.node(current);
+            names.push(node.name.as_str());
+            current = node.parent;
+        }
+        names.iter().rev().collect()
+    }
+
+    /// Figli ordinati per dimensione decrescente (a parità, per nome).
+    pub fn children_by_size(&self, id: u32) -> Vec<u32> {
+        let mut children = self.node(id).children.clone();
+        children.sort_by(|&a, &b| {
+            let (a, b) = (self.node(a), self.node(b));
+            b.size.cmp(&a.size).then_with(|| a.name.cmp(&b.name))
+        });
+        children
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample() -> DirTree {
+        DirTree::from_nodes(vec![
+            DirNode::new("/radice".into(), NO_PARENT, true, 0),
+            DirNode::new("a".into(), 0, true, 0),
+            DirNode::new("f1".into(), 1, false, 100),
+            DirNode::new("f2".into(), 0, false, 50),
+        ])
+    }
+
+    #[test]
+    fn somma_le_dimensioni_verso_la_radice() {
+        let tree = sample();
+        assert_eq!(tree.node(1).size, 100);
+        assert_eq!(tree.total_size(), 150);
+    }
+
+    #[test]
+    fn ricostruisce_il_percorso() {
+        assert_eq!(sample().path_of(2), PathBuf::from("/radice/a/f1"));
+    }
+
+    #[test]
+    fn ordina_i_figli_per_dimensione() {
+        assert_eq!(sample().children_by_size(0), vec![1, 3]);
+    }
+
+    #[test]
+    fn il_ricalcolo_e_idempotente() {
+        let mut tree = sample();
+        tree.rebuild_cumulative_sizes();
+        assert_eq!(tree.total_size(), 150);
+    }
+}

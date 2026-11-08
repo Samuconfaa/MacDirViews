@@ -1,0 +1,22 @@
+[package]
+name = "macdirviews"
+version = "0.1.0"
+edition = "2021"
+description = "Visualizzatore di spazio disco con Junk Cleaner e Duplicate Finder"
+license = "CC-BY-NC-4.0"
+
+[lib]
+name = "macdirviews"
+path = "src/lib.rs"
+
+[[bin]]
+name = "macdirviews"
+path = "src/main.rs"
+
+[dependencies]
+crossbeam-channel = "0.5"
+parking_lot = "0.12"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1

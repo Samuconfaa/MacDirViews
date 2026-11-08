@@ -24,24 +24,18 @@ iterazione e per il controllo delle regressioni nelle iterazioni successive.
 
 ---
 
-## [Area: F1 — Nome funzionalità]
+## Area: F1 — Scansione e dimensioni reali
 
-<!-- Creare una sezione per ogni funzionalità obbligatoria.
-     Copiare il blocco e rinominare l'area.
-     Aggiungere righe alla tabella per ogni nuovo caso di test. -->
+Verifica in it-01 tramite harness da riga di comando (`cargo run --release -- <percorso>`) e `cargo test`.
 
 | ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
 |----|-------------|--------------|-------|-----------------|-------|------|
-| TC-F1-01 | [Caso normale / happy path] | [stato iniziale] | [1. azione 2. azione] | [cosa deve succedere] | 🔄 | |
-| TC-F1-02 | [Variante o caso alternativo] | [stato iniziale] | [passi] | [risultato atteso] | 🔄 | |
-
----
-
-## [Area: F2 — Nome funzionalità]
-
-| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
-|----|-------------|--------------|-------|-----------------|-------|------|
-| TC-F2-01 | [Caso normale] | [stato iniziale] | [passi] | [risultato atteso] | 🔄 | |
+| TC-F1-01 | Totale uguale a `du -sk` | cartella reale con molti file | 1. `du -sk <cartella>` 2. `cargo run --release -- <cartella>` | KiB stampati uguali a `du -sk` | ✅ | |
+| TC-F1-02 | Hard link contati una volta | cartella con un file e due hard link | `cargo test hard_link_contati_una_volta` | un solo nome porta la dimensione | ✅ | automatico |
+| TC-F1-03 | Cartella illeggibile saltata | sottocartella con permessi 000 | `cargo test cartella_illeggibile_e_saltata_senza_errore` | scansione riuscita, cartella in `skipped` | ✅ | automatico |
+| TC-F1-04 | Top 20 file ordinati | 25 file di dimensioni diverse | `cargo test i_file_piu_grandi_sono_ordinati_e_limitati_a_venti` | 20 file, dal maggiore al minore | ✅ | automatico |
+| TC-F1-05 | Annullamento | flag di annullamento attivo | `cargo test la_cancellazione_restituisce_un_risultato_parziale` | `cancelled == true`, risultato parziale | ✅ | automatico |
+| TC-F1-06 | Nessuna sovrapposizione nella treemap | elementi di dimensioni molto diverse | `cargo test squarify` | blocchi dentro i limiti, senza sovrapposizioni, aree proporzionali | ✅ | automatico |
 
 ---
 
@@ -70,8 +64,7 @@ iterazione e per il controllo delle regressioni nelle iterazioni successive.
 
 | ID | Funzionalità verificata | Introdotta in | Esito ultimo controllo | Data | Note |
 |----|------------------------|--------------|----------------------|------|------|
-| TC-REG-01 | [es. La schermata principale si carica] | it-01 | 🔄 | | |
-| TC-REG-02 | [es. La ricerca restituisce risultati] | it-03 | 🔄 | | |
+| TC-REG-01 | `cargo test` passa per intero e il totale di una cartella reale coincide con `du -sk` | it-01 | ✅ | 08/11/2026 | |
 
 ---
 
@@ -82,6 +75,4 @@ iterazione e per il controllo delle regressioni nelle iterazioni successive.
 
 | Iterazione | Test eseguiti | Superati | Falliti | Saltati | Note |
 |-----------|--------------|---------|---------|---------|------|
-| it-01 | | | | | |
-| it-02 | | | | | |
-| it-03 | | | | | |
+| it-01 | 6 (F1) + REG-01 | 7 | 0 | 0 | verificati anche percorso inesistente, file al posto di cartella e /System |
