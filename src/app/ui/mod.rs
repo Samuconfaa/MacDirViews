@@ -1,0 +1,27 @@
+pub mod central;
+pub mod top_bar;
+
+use eframe::egui;
+
+use crate::app::MacDirViewsApp;
+use crate::strings;
+use crate::utils::format::fmt_size;
+
+pub fn show_status_bar(ui: &mut egui::Ui, app: &MacDirViewsApp) {
+    ui.horizontal(|ui| {
+        if app.is_scanning() {
+            ui.spinner();
+        }
+        ui.label(&app.status);
+        if let Some(item) = app.selected_item() {
+            ui.separator();
+            let percent = if app.total_size == 0 { 0.0 } else { item.size as f64 * 100.0 / app.total_size as f64 };
+            ui.label(strings::selection_info(&item.name, &fmt_size(item.size), percent));
+        }
+        if app.has_data {
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.label(format!("Totale: {}", fmt_size(app.total_size)));
+            });
+        }
+    });
+}

@@ -2,7 +2,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
-use macdirviews::scanner::walker::{scan, ScanError, ScanResult};
+use macdirviews::scanner::tree::DirTree;
+use macdirviews::scanner::walker::{scan, ScanError, ScanSummary};
+use parking_lot::Mutex;
 
 /// Cartella temporanea unica, eliminata al drop (anche se il test fallisce).
 struct TempDir(PathBuf);
@@ -41,15 +43,26 @@ fn restore_permissions(root: &Path) {
 #[cfg(not(unix))]
 fn restore_permissions(_root: &Path) {}
 
-fn run_scan(root: &Path) -> ScanResult {
-    scan(root, &AtomicBool::new(false), &AtomicU64::new(0)).expect("scansione riuscita")
+struct Scanned {
+    tree: DirTree,
+    summary: ScanSummary,
+}
+
+fn scan_with(root: &Path, cancel: bool) -> Result<Scanned, ScanError> {
+    let tree = Mutex::new(DirTree::new_root(String::new(), 0));
+    let summary = scan(root, &AtomicBool::new(cancel), &AtomicU64::new(0), &tree)?;
+    Ok(Scanned { tree: tree.into_inner(), summary })
+}
+
+fn run_scan(root: &Path) -> Scanned {
+    scan_with(root, false).expect("scansione riuscita")
 }
 
 fn write_file(path: &Path, bytes: usize) {
     fs::write(path, vec![7u8; bytes]).expect("scrittura file");
 }
 
-fn file_sizes(result: &ScanResult) -> Vec<u64> {
+fn file_sizes(result: &Scanned) -> Vec<u64> {
     (0..result.tree.len() as u32)
         .map(|id| result.tree.node(id))
         .filter(|node| !node.is_dir)
@@ -65,7 +78,7 @@ fn la_dimensione_e_reale_e_cumulativa() {
     write_file(&dir.path().join("a/piccolo.txt"), 10);
     let result = run_scan(dir.path());
 
-    assert_eq!(result.file_count, 2);
+    assert_eq!(result.summary.file_count, 2);
     let files: u64 = file_sizes(&result).iter().sum();
     assert!(files >= 300_010, "la dimensione su disco non è inferiore a quella nominale");
     assert_eq!(files % 512, 0, "la dimensione è multipla del blocco da 512 byte");
@@ -85,7 +98,7 @@ fn hard_link_contati_una_volta() {
     let sizes = file_sizes(&result);
     assert_eq!(sizes.len(), 3);
     assert_eq!(sizes.iter().filter(|&&s| s > 0).count(), 1, "solo un nome porta la dimensione");
-    assert_eq!(result.top_files.len(), 1);
+    assert_eq!(result.summary.top_files.len(), 1);
 }
 
 #[cfg(unix)]
@@ -102,8 +115,8 @@ fn cartella_illeggibile_e_saltata_senza_errore() {
 
     // Con permessi 000 la lettura fallisce solo se non si è root.
     if fs::read_dir(&chiusa).is_err() {
-        assert_eq!(result.skipped.len(), 1);
-        assert_eq!(result.skipped[0].path, chiusa);
+        assert_eq!(result.summary.skipped.len(), 1);
+        assert_eq!(result.summary.skipped[0].path, chiusa);
     }
     assert!(file_sizes(&result).iter().any(|&s| s > 0));
 }
@@ -112,10 +125,10 @@ fn cartella_illeggibile_e_saltata_senza_errore() {
 fn cartella_vuota_non_produce_file() {
     let dir = TempDir::new("vuota");
     let result = run_scan(dir.path());
-    assert_eq!(result.file_count, 0);
-    assert!(result.top_files.is_empty());
+    assert_eq!(result.summary.file_count, 0);
+    assert!(result.summary.top_files.is_empty());
     assert_eq!(result.tree.len(), 1);
-    assert!(result.skipped.is_empty());
+    assert!(result.summary.skipped.is_empty());
 }
 
 #[test]
@@ -126,11 +139,11 @@ fn i_file_piu_grandi_sono_ordinati_e_limitati_a_venti() {
     }
     let result = run_scan(dir.path());
 
-    assert_eq!(result.top_files.len(), 20);
-    assert!(result.top_files.windows(2).all(|pair| pair[0].size >= pair[1].size));
-    let largest = result.tree.node(result.top_files[0].id);
+    assert_eq!(result.summary.top_files.len(), 20);
+    assert!(result.summary.top_files.windows(2).all(|pair| pair[0].size >= pair[1].size));
+    let largest = result.tree.node(result.summary.top_files[0].id);
     assert_eq!(largest.name, "f25.bin");
-    assert!(result.top_files.iter().all(|top| result.tree.node(top.id).name.as_str() >= "f06.bin"));
+    assert!(result.summary.top_files.iter().all(|top| result.tree.node(top.id).name.as_str() >= "f06.bin"));
 }
 
 #[test]
@@ -138,14 +151,12 @@ fn percorso_inesistente_o_file_danno_errore() {
     let dir = TempDir::new("errori");
     let file = dir.path().join("file.txt");
     write_file(&file, 5);
-    let cancel = AtomicBool::new(false);
-    let counter = AtomicU64::new(0);
 
     assert!(matches!(
-        scan(&dir.path().join("manca"), &cancel, &counter),
+        scan_with(&dir.path().join("manca"), false),
         Err(ScanError::RootUnreadable { .. })
     ));
-    assert!(matches!(scan(&file, &cancel, &counter), Err(ScanError::NotADirectory(_))));
+    assert!(matches!(scan_with(&file, false), Err(ScanError::NotADirectory(_))));
 }
 
 #[test]
@@ -155,9 +166,9 @@ fn la_cancellazione_restituisce_un_risultato_parziale() {
         fs::create_dir(dir.path().join(format!("d{n}"))).unwrap();
         write_file(&dir.path().join(format!("d{n}/f.bin")), 1000);
     }
-    let result = scan(dir.path(), &AtomicBool::new(true), &AtomicU64::new(0)).unwrap();
-    assert!(result.cancelled);
-    assert!(result.file_count < 20);
+    let result = scan_with(dir.path(), true).unwrap();
+    assert!(result.summary.cancelled);
+    assert!(result.summary.file_count < 20);
 }
 
 #[test]
@@ -167,6 +178,16 @@ fn il_contatore_di_avanzamento_conta_i_file() {
     write_file(&dir.path().join("a"), 1);
     write_file(&dir.path().join("sub/b"), 1);
     let counter = AtomicU64::new(0);
-    scan(dir.path(), &AtomicBool::new(false), &counter).unwrap();
+    let tree = Mutex::new(DirTree::new_root(String::new(), 0));
+    scan(dir.path(), &AtomicBool::new(false), &counter, &tree).unwrap();
     assert_eq!(counter.load(Ordering::Relaxed), 2);
+}
+
+#[test]
+fn l_albero_condiviso_contiene_la_radice_con_il_percorso_scansionato() {
+    let dir = TempDir::new("radice");
+    write_file(&dir.path().join("a"), 1);
+    let result = run_scan(dir.path());
+    assert_eq!(result.tree.path_of(0), dir.path());
+    assert_eq!(result.tree.node(0).children.len(), 1);
 }

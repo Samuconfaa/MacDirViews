@@ -1,0 +1,38 @@
+use std::time::Duration;
+
+use eframe::egui;
+
+use crate::app::{ui, MacDirViewsApp};
+
+const REPAINT_INTERVAL: Duration = Duration::from_millis(100);
+
+impl MacDirViewsApp {
+    fn handle_dropped_files(&mut self, ctx: &egui::Context) {
+        let dropped = ctx.input(|input| input.raw.dropped_files.first().and_then(|file| file.path.clone()));
+        if let Some(path) = dropped {
+            self.path_input = path.display().to_string();
+            self.start_scan_from_input();
+        }
+    }
+}
+
+impl eframe::App for MacDirViewsApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.handle_dropped_files(ctx);
+        self.collect_scan_outcome();
+        if self.is_scanning() {
+            self.refresh();
+            self.update_scanning_status();
+            ctx.request_repaint_after(REPAINT_INTERVAL);
+        }
+
+        egui::TopBottomPanel::top("top_bar").show(ctx, |ui| ui::top_bar::show(ui, self));
+        egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| ui::show_status_bar(ui, self));
+        egui::CentralPanel::default().show(ctx, |ui| ui::central::show(ui, self));
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.cancel_flag.store(true, std::sync::atomic::Ordering::Release);
+    }
+}
+

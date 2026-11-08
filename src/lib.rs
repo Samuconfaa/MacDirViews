@@ -3,6 +3,8 @@
 
 pub mod app;
 pub mod constants;
+pub mod icon;
 pub mod scanner;
+pub mod strings;
 pub mod system;
 pub mod utils;

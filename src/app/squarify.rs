@@ -1,19 +1,6 @@
 use std::cmp::Reverse;
 
 use crate::app::block::{Block, Rect};
-use crate::constants::MAX_BLOCKS;
-use crate::scanner::tree::DirTree;
-
-/// Treemap dei figli di `dir_id` (al massimo `MAX_BLOCKS`, i più grandi) dentro `bounds`.
-pub fn blocks_for_dir(tree: &DirTree, dir_id: u32, bounds: Rect) -> Vec<Block> {
-    let items: Vec<(u32, u64)> = tree
-        .children_by_size(dir_id)
-        .into_iter()
-        .take(MAX_BLOCKS)
-        .map(|id| (id, tree.node(id).size))
-        .collect();
-    squarify(&items, bounds)
-}
 
 /// Algoritmo squarified treemap (Bruls, Huizing, van Wijk): dispone gli elementi in righe che
 /// mantengono i rettangoli il più possibile quadrati. Gli elementi con dimensione 0 sono scartati.
