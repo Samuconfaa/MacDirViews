@@ -109,7 +109,7 @@ Da quel momento il file sarà pulito e il check non verrà mai più eseguito.
      Descrivere cosa fa l'app e l'obiettivo principale di sviluppo.
      Non descrivere la tecnologia qui: quella va in "Scelte tecniche". -->
 
-DirTreeView è un visualizzatore di spazio disco con utility di pulizia (stile WinDirStat / DaisyDisk):
+MacDirViews è un visualizzatore di spazio disco con utility di pulizia (stile WinDirStat / DaisyDisk):
 treemap e albero delle cartelle, eliminazione sicura, Junk Cleaner e Duplicate Finder. App desktop
 nativa in Rust (macOS primario, Windows e Linux), interamente in italiano. Software per uso personale
 dell'autore, di qualità produzione (nessuna scadenza).
@@ -130,9 +130,9 @@ dell'autore, di qualità produzione (nessuna scadenza).
      Non includere tecnologie "possibili": solo quelle effettivamente adottate.
      Ogni voce non ovvia deve avere una motivazione. -->
 
-- **Linguaggio**: Rust (edition 2021), binario `dirtreeview`
+- **Linguaggio**: Rust (edition 2021), binario `macdirviews`
 - **Framework / piattaforma**: eframe/egui 0.29 (UI immediate-mode, GPU); macOS, Windows, Linux
-- **Pattern architetturale**: controller di stato (`DirTreeViewApp`) + servizi (`scanner`, `system`) + UI egui, vedi `docs/architecture.md`
+- **Pattern architetturale**: controller di stato (`MacDirViewsApp`) + servizi (`scanner`, `system`) + UI egui, vedi `docs/architecture.md`
 - **Navigazione**: finestra singola, viste Treemap / Albero / Split, barra Indietro/Avanti/Su + breadcrumb
 - **Persistenza locale**: file di cache versionato dell'ultima scansione; export CSV/JSON
 - **Comunicazione remota**: nessuna

@@ -2,7 +2,7 @@
 
 ## Titolo del progetto
 
-DirTreeView
+MacDirViews
 
 ---
 
@@ -17,7 +17,7 @@ export/cache/confronto → Linux → CI e README.
 
 ## Architettura prevista
 
-- **Pattern**: immediate-mode UI (egui) con controller di stato (`DirTreeViewApp`) e servizi separati
+- **Pattern**: immediate-mode UI (egui) con controller di stato (`MacDirViewsApp`) e servizi separati
 - **Navigazione**: finestra singola con modalità (Treemap / Albero / Split) e barra stile browser (Indietro/Avanti/Su/breadcrumb)
 - **Layer principali**: `app/ui` → `app` (stato + azioni) → `scanner` / `system` → modelli (`DirTree`, `Block`)
 - **Persistenza locale**: file di cache versionato per l'ultima scansione; export CSV/JSON
@@ -234,7 +234,7 @@ Nessun co-autore automatico nei commit.
 - **Branch**: `iter/13-ci-readme`
 - **File da creare**: `.github/workflows/{ci,release}.yml`, `assets/icon.icns`
 - **File da modificare**: `Cargo.toml` (metadata bundle), `README.md`, `docs/changelog.md`
-- **Risultato verificabile**: CI verde su tre sistemi; `cargo bundle --release` produce `DirTreeView.app` con icona
+- **Risultato verificabile**: CI verde su tre sistemi; `cargo bundle --release` produce `MacDirViews.app` con icona
 - **Dipendenze**: Iterazioni 1–12
 
 ---

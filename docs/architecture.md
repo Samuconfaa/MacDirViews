@@ -2,7 +2,7 @@
 
 ## Obiettivo di questo documento
 
-Descrivere l'organizzazione tecnica di DirTreeView: i layer, le responsabilità, le regole di
+Descrivere l'organizzazione tecnica di MacDirViews: i layer, le responsabilità, le regole di
 dipendenza e il flusso dei dati. Va aggiornato ogni volta che una decisione architetturale cambia.
 
 ---
@@ -24,7 +24,7 @@ dipendenza e il flusso dei dati. Va aggiornato ogni volta che una decisione arch
 ### Immediate-mode UI con controller di stato
 
 La UI è egui (immediate mode): a ogni frame `update()` ridisegna da zero leggendo lo stato.
-`DirTreeViewApp` è lo stato dell'applicazione e fa da controller (equivalente di ViewModel); le funzioni
+`MacDirViewsApp` è lo stato dell'applicazione e fa da controller (equivalente di ViewModel); le funzioni
 in `app/ui/` sono la presentazione e si limitano a disegnare e a chiamare azioni di `app/actions.rs`.
 Servizi e modelli non conoscono egui.
 
@@ -52,8 +52,8 @@ Servizi e modelli non conoscono egui.
 
 | Componente | Responsabilità | NON deve | Comunica con |
 |-----------|---------------|----------|--------------|
-| **app/ui/** | Disegno di barre, treemap, albero, pannello, dialog; intercetta input | Fare I/O, contenere regole di business | `DirTreeViewApp`, `actions` |
-| **app/mod.rs, update.rs** | Stato (`DirTreeViewApp`), enum di vista/filtro/strumento, ciclo `update()` | Conoscere dettagli di scansione | `actions`, `ui`, risultati dei thread |
+| **app/ui/** | Disegno di barre, treemap, albero, pannello, dialog; intercetta input | Fare I/O, contenere regole di business | `MacDirViewsApp`, `actions` |
+| **app/mod.rs, update.rs** | Stato (`MacDirViewsApp`), enum di vista/filtro/strumento, ciclo `update()` | Conoscere dettagli di scansione | `actions`, `ui`, risultati dei thread |
 | **app/actions.rs** | Avvio/stop scansione, navigazione, eliminazione, sync live, avvio junk/duplicati, `refresh()` | Disegnare | `scanner`, `system` |
 | **app/block.rs, squarify.rs** | Modello `Block`, algoritmo squarified treemap | Conoscere egui o il disco | `app/ui` |
 | **scanner/walker.rs** | Scansione parallela, dimensioni reali, hard link, top file, directory saltate | Conoscere la UI | `tree`, `system/protection` |
@@ -84,7 +84,7 @@ MacDirViews/
 │   ├── icon.rs
 │   ├── strings.rs             ← tutte le stringhe UI (italiano)
 │   ├── app/
-│   │   ├── mod.rs             ← DirTreeViewApp, ViewMode, AgingFilter, ActiveTool
+│   │   ├── mod.rs             ← MacDirViewsApp, ViewMode, AgingFilter, ActiveTool
 │   │   ├── update.rs
 │   │   ├── actions.rs
 │   │   ├── block.rs
@@ -123,7 +123,7 @@ girano in `std::thread::spawn` (la scansione usa in più `rayon`/`crossbeam`).
 ## Iniezione delle dipendenze
 
 Non esiste un contenitore DI. Le dipendenze sono passate esplicitamente come argomenti: le funzioni dei
-servizi ricevono `Arc` condivisi, flag di cancellazione e callback di avanzamento; `DirTreeViewApp`
+servizi ricevono `Arc` condivisi, flag di cancellazione e callback di avanzamento; `MacDirViewsApp`
 costruisce e possiede lo stato in `new()`. Nessun singleton globale mutabile.
 
 ---
