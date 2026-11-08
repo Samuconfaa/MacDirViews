@@ -18,10 +18,12 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
      e viene creata una nuova sezione [Non rilasciato] vuota. -->
 
 ### Aggiunto
--
+- Scansione parallela con dimensioni reali su disco (come `du`), hard link contati una volta e i 20 file più grandi
+- Albero delle cartelle `DirTree` e algoritmo squarified treemap
+- Harness da riga di comando per confrontare il totale con `du -sk`
 
 ### Modificato
--
+- App rinominata in MacDirViews
 
 ### Corretto
 -

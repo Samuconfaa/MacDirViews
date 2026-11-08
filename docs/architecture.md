@@ -79,6 +79,7 @@ MacDirViews/
 ├── Cargo.toml
 ├── assets/                    ← icon.png, icon.icns
 ├── src/
+│   ├── lib.rs                 ← espone i moduli ai test di integrazione
 │   ├── main.rs                ← NativeOptions + run_native
 │   ├── constants.rs           ← APP_NAME, MAX_BLOCKS = 50, MAX_TOP_FILES = 20
 │   ├── icon.rs
@@ -259,3 +260,4 @@ L'architettura consente di:
 | 08/11/2026 | Set di hard link a shard con `std` invece di `dashmap` | zero dipendenze extra | `dashmap` |
 | 08/11/2026 | UI solo in italiano, stringhe in `strings.rs` | uso personale; scelta dell'autore | i18n IT/EN con locale di sistema |
 | 08/11/2026 | Cloni APFS non deduplicati | non rilevabili con `stat`; documentato | API `clonefile` specifiche |
+| 08/11/2026 | Crate con `lib.rs` + `main.rs`; walker con `std::thread::scope` e `crossbeam` (senza `rayon`); `DirTree` in arena con id `u32` | test di integrazione, meno dipendenze, nessuna mappa dei percorsi | solo binario, `rayon`, `Rc` per nodo |
