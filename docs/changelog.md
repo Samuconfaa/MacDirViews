@@ -22,6 +22,7 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Albero delle cartelle `DirTree` e algoritmo squarified treemap
 - Harness da riga di comando per confrontare il totale con `du -sk`
 - Finestra egui: scelta cartella (campo, Sfoglia, trascinamento, Scansiona tutto), scansione annullabile e treemap che si aggiorna in tempo reale
+- Navigazione: doppio click per entrare nelle cartelle, Indietro/Avanti/Su e breadcrumb cliccabile
 - Selezione dei blocchi con nome, dimensione e percentuale; blocco "altri" oltre i 50 elementi
 
 ### Modificato
