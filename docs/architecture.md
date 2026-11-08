@@ -261,3 +261,4 @@ L'architettura consente di:
 | 08/11/2026 | UI solo in italiano, stringhe in `strings.rs` | uso personale; scelta dell'autore | i18n IT/EN con locale di sistema |
 | 08/11/2026 | Cloni APFS non deduplicati | non rilevabili con `stat`; documentato | API `clonefile` specifiche |
 | 08/11/2026 | Crate con `lib.rs` + `main.rs`; walker con `std::thread::scope` e `crossbeam` (senza `rayon`); `DirTree` in arena con id `u32` | test di integrazione, meno dipendenze, nessuna mappa dei percorsi | solo binario, `rayon`, `Rc` per nodo |
+| 08/11/2026 | Lo scanner pubblica i nodi nell'albero condiviso a ogni batch; la UI copia al massimo 51 elementi con `refresh()` | treemap live senza copie O(n) né lock durante il disegno | snapshot periodici dell'albero |

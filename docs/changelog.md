@@ -21,15 +21,18 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Scansione parallela con dimensioni reali su disco (come `du`), hard link contati una volta e i 20 file più grandi
 - Albero delle cartelle `DirTree` e algoritmo squarified treemap
 - Harness da riga di comando per confrontare il totale con `du -sk`
+- Finestra egui: scelta cartella (campo, Sfoglia, trascinamento, Scansiona tutto), scansione annullabile e treemap che si aggiorna in tempo reale
+- Selezione dei blocchi con nome, dimensione e percentuale; blocco "altri" oltre i 50 elementi
 
 ### Modificato
 - App rinominata in MacDirViews
+- Lo scanner scrive i risultati nell'albero condiviso invece di restituirlo a fine scansione
 
 ### Corretto
 -
 
 ### Rimosso
--
+- Harness da riga di comando di it-01 (sostituito dalla finestra)
 
 ---
 
