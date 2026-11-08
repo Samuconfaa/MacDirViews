@@ -20,6 +20,11 @@ impl DirNode {
     pub fn new(name: String, parent: u32, is_dir: bool, own_size: u64) -> Self {
         Self { name, parent, is_dir, own_size, size: own_size, children: Vec::new() }
     }
+
+    /// Segnaposto per un id non ancora ricevuto: non è collegato a nessun genitore.
+    fn placeholder() -> Self {
+        Self::new(String::new(), NO_PARENT, true, 0)
+    }
 }
 
 /// Albero delle cartelle in un'arena: i nodi si riferiscono tra loro per indice (`u32`).
@@ -30,6 +35,34 @@ pub struct DirTree {
 }
 
 impl DirTree {
+    /// Albero con la sola radice; i nodi si aggiungono poi con `insert`.
+    pub fn new_root(name: String, own_size: u64) -> Self {
+        Self { nodes: vec![DirNode::new(name, NO_PARENT, true, own_size)] }
+    }
+
+    /// Inserisce il nodo `id` (con `parent` valorizzato), lo collega al genitore e somma la sua
+    /// dimensione a tutti gli antenati. Il genitore deve essere già presente: lo scanner invia
+    /// il batch di una cartella prima di accodarne le sottocartelle. Gli id possono arrivare
+    /// in disordine: quelli mancanti restano segnaposto finché non arrivano.
+    pub fn insert(&mut self, id: u32, node: DirNode) {
+        let index = id as usize;
+        if self.nodes.len() <= index {
+            self.nodes.resize_with(index + 1, DirNode::placeholder);
+        }
+        let (parent, size) = (node.parent, node.own_size);
+        self.nodes[index] = node;
+        if parent == NO_PARENT {
+            return;
+        }
+        self.nodes[parent as usize].children.push(id);
+        let mut ancestor = parent;
+        while ancestor != NO_PARENT {
+            let node = &mut self.nodes[ancestor as usize];
+            node.size += size;
+            ancestor = node.parent;
+        }
+    }
+
     /// Costruisce l'albero da nodi con `parent` valorizzato (`nodes[0]` è la radice):
     /// collega i figli e calcola le dimensioni cumulative.
     pub fn from_nodes(nodes: Vec<DirNode>) -> Self {
@@ -134,6 +167,18 @@ mod tests {
     #[test]
     fn ordina_i_figli_per_dimensione() {
         assert_eq!(sample().children_by_size(0), vec![1, 3]);
+    }
+
+    #[test]
+    fn l_inserimento_incrementale_equivale_alla_costruzione_completa() {
+        let mut tree = DirTree::new_root("/radice".into(), 0);
+        tree.insert(1, DirNode::new("a".into(), 0, true, 0));
+        tree.insert(3, DirNode::new("f2".into(), 0, false, 50));
+        tree.insert(2, DirNode::new("f1".into(), 1, false, 100));
+        assert_eq!(tree.node(1).size, 100);
+        assert_eq!(tree.total_size(), 150);
+        assert_eq!(tree.path_of(2), PathBuf::from("/radice/a/f1"));
+        assert_eq!(tree.children_by_size(0), vec![1, 3]);
     }
 
     #[test]

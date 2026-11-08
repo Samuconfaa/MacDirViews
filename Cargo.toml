@@ -14,6 +14,8 @@ name = "macdirviews"
 path = "src/main.rs"
 
 [dependencies]
+eframe = "0.29"
+rfd = "0.15"
 crossbeam-channel = "0.5"
 parking_lot = "0.12"
 

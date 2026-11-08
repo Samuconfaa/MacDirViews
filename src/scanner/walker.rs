@@ -10,7 +10,7 @@ use crossbeam_channel::{unbounded, RecvTimeoutError, Sender};
 use parking_lot::Mutex;
 
 use crate::constants::MAX_TOP_FILES;
-use crate::scanner::tree::{DirNode, DirTree, NO_PARENT, ROOT_ID};
+use crate::scanner::tree::{DirNode, DirTree, ROOT_ID};
 use crate::system::protection::is_scan_skipped;
 
 /// Cartella non scansionata, con il motivo (permessi, percorso escluso, errore di lettura).
@@ -26,9 +26,9 @@ pub struct TopFile {
     pub size: u64,
 }
 
+/// Esito di una scansione. L'albero non è qui: `scan` lo scrive nel `Mutex<DirTree>` condiviso.
 #[derive(Debug)]
-pub struct ScanResult {
-    pub tree: DirTree,
+pub struct ScanSummary {
     /// I file più grandi, dal maggiore al minore (al massimo `MAX_TOP_FILES`).
     pub top_files: Vec<TopFile>,
     pub skipped: Vec<SkippedDir>,
@@ -128,13 +128,16 @@ fn dir_size(_metadata: &Metadata) -> u64 {
     0
 }
 
-/// Scansiona `root` in parallelo. `cancel` interrompe la scansione (risultato parziale con
-/// `cancelled == true`); `files_counter` viene incrementato per ogni file, per mostrare l'avanzamento.
+/// Scansiona `root` in parallelo, scrivendo i nodi nel `tree` condiviso man mano che arrivano
+/// (la UI può leggerlo durante la scansione; il lock è tenuto solo per il batch di una cartella).
+/// `cancel` interrompe la scansione (risultato parziale con `cancelled == true`);
+/// `files_counter` viene incrementato per ogni file, per mostrare l'avanzamento.
 pub fn scan(
     root: &Path,
     cancel: &AtomicBool,
     files_counter: &AtomicU64,
-) -> Result<ScanResult, ScanError> {
+    tree: &Mutex<DirTree>,
+) -> Result<ScanSummary, ScanError> {
     let root_metadata = fs::metadata(root).map_err(|e| ScanError::RootUnreadable {
         path: root.to_path_buf(),
         reason: e.to_string(),
@@ -142,6 +145,7 @@ pub fn scan(
     if !root_metadata.is_dir() {
         return Err(ScanError::NotADirectory(root.to_path_buf()));
     }
+    *tree.lock() = DirTree::new_root(root.to_string_lossy().into_owned(), dir_size(&root_metadata));
 
     let shared = Shared {
         next_id: AtomicU32::new(ROOT_ID + 1),
@@ -157,12 +161,6 @@ pub fn scan(
         .expect("il canale dei task è vivo: il ricevitore è ancora in questo scope");
 
     let workers = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let mut nodes: Vec<Option<DirNode>> = vec![Some(DirNode::new(
-        root.to_string_lossy().into_owned(),
-        NO_PARENT,
-        true,
-        dir_size(&root_metadata),
-    ))];
     let mut skipped = Vec::new();
     let mut top_heap: BinaryHeap<Reverse<(u64, u32)>> = BinaryHeap::new();
     let mut file_count = 0u64;
@@ -180,11 +178,8 @@ pub fn scan(
             match message {
                 Message::Skipped(dir) => skipped.push(dir),
                 Message::Nodes(infos) => {
+                    let mut tree = tree.lock();
                     for info in infos {
-                        let id = info.id as usize;
-                        if nodes.len() <= id {
-                            nodes.resize_with(id + 1, || None);
-                        }
                         if !info.is_dir {
                             file_count += 1;
                             if info.own_size > 0 {
@@ -194,31 +189,19 @@ pub fn scan(
                                 }
                             }
                         }
-                        nodes[id] = Some(DirNode::new(info.name, info.parent, info.is_dir, info.own_size));
+                        let node = DirNode::new(info.name, info.parent, info.is_dir, info.own_size);
+                        tree.insert(info.id, node);
                     }
                 }
             }
         }
     });
 
-    // Un buco negli id non dovrebbe esistere; se capita (worker caduto) il nodo diventa una
-    // cartella vuota senza genitore, ignorata dal collegamento dei figli.
-    let nodes: Vec<DirNode> = nodes
-        .into_iter()
-        .map(|node| node.unwrap_or_else(|| DirNode::new(String::new(), NO_PARENT, true, 0)))
-        .collect();
-
     let mut top_files: Vec<TopFile> =
         top_heap.into_iter().map(|Reverse((size, id))| TopFile { id, size }).collect();
     top_files.sort_by(|a, b| b.size.cmp(&a.size).then(a.id.cmp(&b.id)));
 
-    Ok(ScanResult {
-        tree: DirTree::from_nodes(nodes),
-        top_files,
-        skipped,
-        file_count,
-        cancelled: cancel.load(Ordering::Relaxed),
-    })
+    Ok(ScanSummary { top_files, skipped, file_count, cancelled: cancel.load(Ordering::Relaxed) })
 }
 
 fn worker(
