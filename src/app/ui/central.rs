@@ -2,6 +2,7 @@ use eframe::egui::{self, Align2, Color32, FontId, Sense, Stroke};
 
 use crate::app::block::{Rect, TreemapItem};
 use crate::app::squarify::squarify;
+use crate::app::ui::folder_menu;
 use crate::app::{MacDirViewsApp, Selection};
 use crate::strings;
 use crate::utils::format::fmt_size;
@@ -69,6 +70,11 @@ fn show_treemap(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
             app.selected = block_at(pos).map(|block| selection_for(&app.items[block.id as usize]));
         }
     }
+    if response.secondary_clicked() {
+        if let Some(pos) = response.interact_pointer_pos() {
+            app.selected = block_at(pos).map(|block| selection_for(&app.items[block.id as usize]));
+        }
+    }
     let hover_text = response.hover_pos().and_then(block_at).map(|block| {
         let item = &app.items[block.id as usize];
         format!("{}\n{}", item.name, fmt_size(item.size))
@@ -98,6 +104,7 @@ fn show_treemap(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
             }
         }
     }
+    response.context_menu(|ui| folder_menu::show(ui, app));
     if let Some(text) = hover_text {
         response.on_hover_text(text);
     }

@@ -5,10 +5,13 @@ use std::sync::atomic::Ordering;
 use std::time::Instant;
 
 use crate::app::block::build_items;
-use crate::app::{BreadcrumbEntry, MacDirViewsApp, ScanOutcome};
+use crate::app::{BreadcrumbEntry, DeleteResult, MacDirViewsApp, PendingDelete, ScanOutcome, Selection};
 use crate::scanner::tree::{NO_PARENT, ROOT_ID};
 use crate::scanner::walker;
 use crate::strings;
+use crate::system::deletion::{delete_path, DeleteMode, DeleteOutcome};
+use crate::system::{finder, protection};
+use crate::utils::format::fmt_size;
 
 /// Trasforma il testo del campo percorso in una cartella esistente: gestisce spazi, `~`,
 /// percorso vuoto, inesistente o che punta a un file.
@@ -184,6 +187,115 @@ impl MacDirViewsApp {
         self.breadcrumb = breadcrumb;
     }
 
+    /// Percorso del nodo selezionato, se la selezione è un nodo dell'albero.
+    pub fn selected_path(&self) -> Option<PathBuf> {
+        match self.selected? {
+            Selection::Node(id) => Some(self.tree.lock().path_of(id)),
+            Selection::Others => None,
+        }
+    }
+
+    /// Vero se l'elemento selezionato si può eliminare ora (non protetto, nessuna scansione o
+    /// eliminazione in corso).
+    pub fn can_delete_selected(&self) -> bool {
+        !self.is_scanning()
+            && !self.is_deleting()
+            && self.pending_delete.is_none()
+            && self.selected_path().is_some_and(|path| !protection::is_deletion_forbidden(&path))
+    }
+
+    /// Prepara l'eliminazione dell'elemento selezionato e apre il dialog di conferma.
+    pub fn request_delete(&mut self, mode: DeleteMode) {
+        if self.is_scanning() {
+            self.error_message = Some(strings::ERR_DELETE_BUSY.to_string());
+            return;
+        }
+        let Some(Selection::Node(id)) = self.selected else { return };
+        let (path, name, size, items) = {
+            let tree = self.tree.lock();
+            (tree.path_of(id), tree.node(id).name.clone(), tree.node(id).size, tree.subtree_ids(id).len())
+        };
+        if protection::is_deletion_forbidden(&path) {
+            self.error_message = Some(strings::ERR_PROTECTED.to_string());
+            return;
+        }
+        self.error_message = None;
+        self.pending_delete = Some(PendingDelete { id, path, name, size, items, mode, acknowledged: false });
+    }
+
+    pub fn cancel_delete(&mut self) {
+        self.pending_delete = None;
+    }
+
+    /// Esegue l'eliminazione confermata in un thread; l'esito arriva con `collect_delete_result`.
+    pub fn confirm_delete(&mut self) {
+        let Some(pending) = self.pending_delete.take() else { return };
+        if self
+            .deleting
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return;
+        }
+        self.error_message = None;
+        self.status = strings::DELETING.to_string();
+        let deleting = self.deleting.clone();
+        let slot = self.delete_result.clone();
+        std::thread::spawn(move || {
+            let (path, mode) = (pending.path.clone(), pending.mode);
+            let outcome = catch_unwind(AssertUnwindSafe(|| delete_path(&path, mode)))
+                .unwrap_or_else(|_| Err(strings::ERR_DELETE_PANIC.to_string()));
+            // Prima il risultato, poi il flag, come per la scansione.
+            *slot.lock() = Some(DeleteResult { pending, outcome });
+            deleting.store(false, Ordering::Release);
+        });
+    }
+
+    /// Ritira l'esito dell'eliminazione (se pronto): in caso di successo aggiorna l'albero senza riscansione.
+    pub fn collect_delete_result(&mut self) {
+        let Some(DeleteResult { pending, outcome }) = self.delete_result.lock().take() else { return };
+        match outcome {
+            Ok(done) => {
+                self.apply_deletion(pending.id);
+                let size = fmt_size(pending.size);
+                self.status = match done {
+                    DeleteOutcome::Deleted => {
+                        strings::deleted(&pending.name, &size, pending.mode == DeleteMode::Permanent)
+                    }
+                    DeleteOutcome::AlreadyGone => strings::already_gone(&pending.name),
+                };
+            }
+            Err(message) => {
+                eprintln!("{message}");
+                self.error_message = Some(message);
+                self.status = strings::STATUS_READY.to_string();
+            }
+        }
+    }
+
+    /// Toglie dall'albero il nodo eliminato, ripulisce cronologia e selezione e ridisegna.
+    pub fn apply_deletion(&mut self, id: u32) {
+        let removed = {
+            let mut tree = self.tree.lock();
+            let ids = tree.subtree_ids(id);
+            tree.remove(id).then_some(ids)
+        };
+        if let Some(ids) = removed {
+            self.back_stack.retain(|entry| !ids.contains(entry));
+            self.forward_stack.retain(|entry| !ids.contains(entry));
+        }
+        self.selected = None;
+        self.refresh();
+    }
+
+    /// Mostra l'elemento selezionato nel Finder; un errore finisce nel messaggio in alto.
+    pub fn reveal_selected(&mut self) {
+        let Some(path) = self.selected_path() else { return };
+        if let Err(detail) = finder::reveal_in_file_manager(&path) {
+            self.error_message = Some(strings::err_reveal_failed(&detail));
+        }
+    }
+
     pub fn update_scanning_status(&mut self) {
         if self.cancel_flag.load(Ordering::Acquire) {
             return;
@@ -234,6 +346,37 @@ mod tests {
             tree.insert(3, DirNode::new("f".into(), 0, false, 5));
         }
         app
+    }
+
+    #[test]
+    fn l_eliminazione_aggiorna_albero_cronologia_e_selezione() {
+        let mut app = app_with_tree();
+        app.navigate_to(1);
+        app.navigate_to(2);
+        app.go_back();
+        assert_eq!(app.forward_stack, vec![2]);
+        app.go_up();
+        app.selected = Some(Selection::Node(1));
+        app.apply_deletion(1);
+        assert_eq!(app.total_size, 5);
+        assert!(app.forward_stack.is_empty() && !app.back_stack.contains(&1));
+        assert_eq!(app.selected, None);
+        assert_eq!(app.items.len(), 1);
+    }
+
+    #[test]
+    fn la_richiesta_su_percorso_protetto_e_rifiutata() {
+        let mut app = app_with_tree();
+        *app.tree.lock() = {
+            let mut t = crate::scanner::tree::DirTree::new_root("/".into(), 0);
+            t.insert(1, DirNode::new("System".into(), 0, true, 1));
+            t
+        };
+        app.selected = Some(Selection::Node(1));
+        app.request_delete(DeleteMode::Trash);
+        assert!(app.pending_delete.is_none());
+        assert_eq!(app.error_message.as_deref(), Some(strings::ERR_PROTECTED));
+        assert!(!app.can_delete_selected());
     }
 
     #[test]

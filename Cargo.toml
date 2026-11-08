@@ -18,6 +18,7 @@ eframe = "0.29"
 rfd = "0.15"
 crossbeam-channel = "0.5"
 parking_lot = "0.12"
+trash = "5.3.0"
 
 [profile.release]
 lto = "thin"
