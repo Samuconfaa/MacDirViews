@@ -45,14 +45,31 @@ Verifica manuale con `cargo run --release`.
 
 | ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
 |----|-------------|--------------|-------|-----------------|-------|------|
-| TC-F2-01 | Scansione da campo | app avviata | 1. scrivi `~/Downloads` 2. premi Scansiona (o Invio) | treemap che cresce, stato "Scansione in corso… N file", al termine "Scansione completata" e totale in basso a destra | 🔄 | |
+| TC-F2-01 | Scansione da campo | app avviata | 1. scrivi `~/Downloads` 2. premi Scansiona (o Invio) | treemap che cresce, stato "Scansione in corso… N file", al termine "Scansione completata" e totale in basso a destra | ✅ | /opt: 112899 file in 0,5 s, treemap live |
 | TC-F2-02 | Sfoglia | app avviata | premi Sfoglia… e scegli una cartella | la scansione parte da sola sulla cartella scelta | 🔄 | |
 | TC-F2-03 | Trascinamento | app avviata | trascina una cartella dal Finder sulla finestra | percorso nel campo e scansione avviata | 🔄 | |
-| TC-F2-04 | Scansiona tutto | app avviata | premi Scansiona tutto | scansione di `/`, UI fluida, treemap che si aggiorna | 🔄 | |
-| TC-F2-05 | Ferma | scansione di `/` in corso | premi Ferma | stato "Interruzione…", poi "Scansione interrotta (risultato parziale)" entro 1 s; treemap parziale visibile | 🔄 | |
-| TC-F2-06 | Selezione blocco | scansione completata | clicca un blocco | bordo bianco e barra di stato con nome, dimensione, % della cartella; tooltip al passaggio | 🔄 | |
-| TC-F2-07 | Massimo 50 blocchi + altri | cartella con più di 50 elementi | osserva la treemap | al più 50 blocchi più un blocco grigio "altri (N)" | 🔄 | |
+| TC-F2-04 | Scansiona tutto | app avviata | premi Scansiona tutto | scansione di `/`, UI fluida, treemap che si aggiorna | ✅ | `/` scansionata, UI reattiva |
+| TC-F2-05 | Ferma | scansione di `/` in corso | premi Ferma | stato "Interruzione…", poi "Scansione interrotta (risultato parziale)" entro 1 s; treemap parziale visibile | ✅ | interrotta a 6,6 s con risultato parziale |
+| TC-F2-06 | Selezione blocco | scansione completata | clicca un blocco | bordo bianco e barra di stato con nome, dimensione, % della cartella; tooltip al passaggio | ✅ | bordo bianco, "homebrew — 1,7 GB — 100,0% della cartella" |
+| TC-F2-07 | Massimo 50 blocchi + altri | cartella con più di 50 elementi | osserva la treemap | al più 50 blocchi più un blocco grigio "altri (N)" | ✅ | blocco "altri (19)" visibile in Cellar |
 | TC-F2-08 | Doppio avvio | app avviata | premi Scansiona due volte in rapida successione | una sola scansione | 🔄 | |
+
+---
+
+## Area: F3 — Navigazione (it-03)
+
+Verifica manuale con `cargo run --release`; la logica della cronologia ha anche unit test (`cargo test navigare`, `indietro`, `su_porta`).
+
+| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
+|----|-------------|--------------|-------|-----------------|-------|------|
+| TC-F3-01 | Entrare con doppio click | scansione completata | doppio click su un blocco cartella | treemap della sottocartella; breadcrumb con una voce in più; Indietro attivo | ✅ | /opt › homebrew › Cellar |
+| TC-F3-02 | Indietro e Avanti | entrati in due cartelle | Indietro, Indietro, Avanti | vista e breadcrumb seguono la cronologia | ✅ | Indietro/Avanti coerenti |
+| TC-F3-03 | Su | dentro una sottocartella | premi Su | si torna alla cartella genitore; Su disabilitato alla radice | ✅ | Su disabilitato alla radice |
+| TC-F3-04 | Breadcrumb | dentro due livelli | clicca la voce della radice nel breadcrumb | si torna alla radice; Indietro riporta alla cartella di prima | ✅ | click su "opt" nel breadcrumb; Indietro riporta a Cellar |
+| TC-F3-05 | Avanti svuotato | dopo un Indietro | entra in un'altra cartella | Avanti disabilitato | ✅ | dopo Su, Avanti disabilitato (Su = nuovo ingresso) |
+| TC-F3-06 | File e "altri" non navigabili | cartella con file | doppio click su un file e su "altri" | nessun cambio di cartella | 🔄 | |
+| TC-F3-07 | Navigare durante la scansione | scansione di `/` in corso | doppio click su una cartella già comparsa | la treemap di quella cartella si aggiorna live | 🔄 | |
+| TC-F3-08 | Nuova scansione | dentro una sottocartella | avvia una nuova scansione | cronologia azzerata, vista alla radice | 🔄 | |
 
 ---
 
@@ -63,7 +80,7 @@ Verifica manuale con `cargo run --release`.
 
 | ID | Descrizione | Area coinvolta | Passi | Risultato atteso | Esito | Note |
 |----|-------------|---------------|-------|-----------------|-------|------|
-| TC-CL-01 | Percorso vuoto, solo spazi, inesistente o file | F1, F2 | scrivi il percorso e premi Scansiona | messaggio rosso in italiano sotto il campo, nessuna scansione | 🔄 | |
+| TC-CL-01 | Percorso vuoto, solo spazi, inesistente o file | F1, F2 | scrivi il percorso e premi Scansiona | messaggio rosso in italiano sotto il campo, nessuna scansione | ✅ | solo percorso inesistente provato nella UI; vuoto/file coperti da unit test |
 | TC-CL-07 | Cartella vuota | F2 | scansiona una cartella senza file | "La cartella è vuota" al centro | 🔄 | |
 | TC-CL-02 | Nessuna connessione di rete | [F1, F3] | [disabilitare rete, eseguire azione] | [errore visibile, nessun crash] | 🔄 | |
 | TC-CL-03 | Risposta API con errore (5xx) | [F1] | [simulare errore, eseguire azione] | [messaggio errore, pulsante riprova] | 🔄 | |

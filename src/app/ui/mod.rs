@@ -1,4 +1,5 @@
 pub mod central;
+pub mod nav_bar;
 pub mod top_bar;
 
 use eframe::egui;

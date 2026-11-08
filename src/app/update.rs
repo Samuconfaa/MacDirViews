@@ -27,6 +27,9 @@ impl eframe::App for MacDirViewsApp {
         }
 
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| ui::top_bar::show(ui, self));
+        if self.scan_root.is_some() {
+            egui::TopBottomPanel::top("nav_bar").show(ctx, |ui| ui::nav_bar::show(ui, self));
+        }
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| ui::show_status_bar(ui, self));
         egui::CentralPanel::default().show(ctx, |ui| ui::central::show(ui, self));
     }
