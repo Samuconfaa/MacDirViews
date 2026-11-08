@@ -54,3 +54,53 @@ pub fn others_label(count: usize) -> String {
 pub fn selection_info(name: &str, size: &str, percent: f64) -> String {
     format!("{name} — {size} — {percent:.1}% della cartella")
 }
+
+pub const MENU_REVEAL: &str = "Apri nel Finder";
+pub const MENU_TRASH: &str = "Sposta nel Cestino";
+pub const MENU_DELETE: &str = "Elimina definitivamente…";
+pub const MENU_TRASH_CONFIRM: &str = "Sposta nel Cestino";
+pub const MENU_DELETE_CONFIRM: &str = "Elimina definitivamente";
+pub const BTN_CANCEL: &str = "Annulla";
+pub const DELETING: &str = "Eliminazione in corso…";
+pub const ERR_PROTECTED: &str = "Percorso protetto: eliminazione non consentita";
+pub const ERR_DELETE_BUSY: &str = "Attendi la fine della scansione prima di eliminare.";
+pub const ERR_DELETE_PANIC: &str = "L'eliminazione si è interrotta per un errore interno";
+pub const DELETE_PERMANENT_WARNING: &str = "L'eliminazione è irreversibile: i file non finiranno nel Cestino.";
+pub const DELETE_PERMANENT_CHECK: &str = "Ho capito, elimina definitivamente";
+
+pub fn delete_title(permanent: bool) -> &'static str {
+    if permanent {
+        "Eliminare definitivamente?"
+    } else {
+        "Spostare nel Cestino?"
+    }
+}
+
+pub fn delete_summary(name: &str, items: usize, size: &str) -> String {
+    let what = if items == 1 { "1 elemento".to_string() } else { format!("{items} elementi") };
+    format!("{name}\n{what}, {size}")
+}
+
+pub fn err_trash_failed(detail: &str) -> String {
+    format!("Impossibile spostare nel Cestino: {detail}")
+}
+
+pub fn err_delete_failed(path: &str, detail: &str) -> String {
+    format!("Impossibile eliminare {path}: {detail}")
+}
+
+pub fn err_reveal_failed(detail: &str) -> String {
+    format!("Impossibile aprire il Finder: {detail}")
+}
+
+pub fn deleted(name: &str, size: &str, permanent: bool) -> String {
+    if permanent {
+        format!("Eliminato definitivamente: {name} ({size})")
+    } else {
+        format!("Spostato nel Cestino: {name} ({size})")
+    }
+}
+
+pub fn already_gone(name: &str) -> String {
+    format!("{name} non esisteva più: rimosso dalla vista")
+}

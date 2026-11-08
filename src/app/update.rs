@@ -26,12 +26,18 @@ impl eframe::App for MacDirViewsApp {
             ctx.request_repaint_after(REPAINT_INTERVAL);
         }
 
+        self.collect_delete_result();
+        if self.is_deleting() {
+            ctx.request_repaint_after(REPAINT_INTERVAL);
+        }
+
         egui::TopBottomPanel::top("top_bar").show(ctx, |ui| ui::top_bar::show(ui, self));
         if self.scan_root.is_some() {
             egui::TopBottomPanel::top("nav_bar").show(ctx, |ui| ui::nav_bar::show(ui, self));
         }
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| ui::show_status_bar(ui, self));
         egui::CentralPanel::default().show(ctx, |ui| ui::central::show(ui, self));
+        ui::delete_dialog::show(ctx, self);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {

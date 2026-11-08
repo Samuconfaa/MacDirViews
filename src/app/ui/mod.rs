@@ -1,4 +1,6 @@
 pub mod central;
+pub mod delete_dialog;
+pub mod folder_menu;
 pub mod nav_bar;
 pub mod top_bar;
 

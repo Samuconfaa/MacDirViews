@@ -140,6 +140,39 @@ impl DirTree {
         chain
     }
 
+    /// `id` e tutti i suoi discendenti.
+    pub fn subtree_ids(&self, id: u32) -> Vec<u32> {
+        let mut ids = Vec::new();
+        let mut stack = vec![id];
+        while let Some(current) = stack.pop() {
+            ids.push(current);
+            stack.extend_from_slice(&self.node(current).children);
+        }
+        ids
+    }
+
+    /// Stacca `id` dal genitore e sottrae la sua dimensione a tutti gli antenati, senza riscansione.
+    /// I nodi restano nell'arena (gli id non si riusano) ma non sono più raggiungibili.
+    /// La radice e gli id sconosciuti o già rimossi sono ignorati; ritorna se qualcosa è cambiato.
+    pub fn remove(&mut self, id: u32) -> bool {
+        if id == ROOT_ID || id as usize >= self.nodes.len() {
+            return false;
+        }
+        let (parent, size) = (self.nodes[id as usize].parent, self.nodes[id as usize].size);
+        if parent == NO_PARENT {
+            return false;
+        }
+        self.nodes[parent as usize].children.retain(|&child| child != id);
+        self.nodes[id as usize].parent = NO_PARENT;
+        let mut ancestor = parent;
+        while ancestor != NO_PARENT {
+            let node = &mut self.nodes[ancestor as usize];
+            node.size = node.size.saturating_sub(size);
+            ancestor = node.parent;
+        }
+        true
+    }
+
     /// Figli ordinati per dimensione decrescente (a parità, per nome).
     pub fn children_by_size(&self, id: u32) -> Vec<u32> {
         let mut children = self.node(id).children.clone();
@@ -205,5 +238,31 @@ mod tests {
         let mut tree = sample();
         tree.rebuild_cumulative_sizes();
         assert_eq!(tree.total_size(), 150);
+    }
+
+    #[test]
+    fn la_rimozione_sottrae_la_dimensione_agli_antenati() {
+        let mut tree = sample();
+        assert!(tree.remove(1));
+        assert_eq!(tree.total_size(), 50);
+        assert_eq!(tree.node(0).children, vec![3]);
+    }
+
+    #[test]
+    fn la_rimozione_di_radice_ignoti_o_gia_rimossi_non_fa_nulla() {
+        let mut tree = sample();
+        assert!(!tree.remove(0));
+        assert!(!tree.remove(99));
+        assert!(tree.remove(2));
+        assert!(!tree.remove(2));
+        assert_eq!(tree.total_size(), 50);
+        assert_eq!(tree.node(1).size, 0);
+    }
+
+    #[test]
+    fn il_sottoalbero_include_i_discendenti() {
+        let mut ids = sample().subtree_ids(1);
+        ids.sort_unstable();
+        assert_eq!(ids, vec![1, 2]);
     }
 }

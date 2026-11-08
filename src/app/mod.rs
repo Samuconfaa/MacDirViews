@@ -14,6 +14,7 @@ use crate::app::block::TreemapItem;
 use crate::scanner::tree::{DirTree, ROOT_ID};
 use crate::scanner::walker::ScanSummary;
 use crate::strings;
+use crate::system::deletion::{DeleteMode, DeleteOutcome};
 
 /// Risultato che il thread di scansione consegna alla UI (letto con `.take()` in `update`).
 pub enum ScanOutcome {
@@ -26,6 +27,25 @@ pub enum ScanOutcome {
 pub enum Selection {
     Node(u32),
     Others,
+}
+
+/// Eliminazione in attesa di conferma nel dialog.
+#[derive(Debug, Clone)]
+pub struct PendingDelete {
+    pub id: u32,
+    pub path: std::path::PathBuf,
+    pub name: String,
+    pub size: u64,
+    pub items: usize,
+    pub mode: DeleteMode,
+    /// Casella "ho capito" del dialog, obbligatoria per l'eliminazione definitiva.
+    pub acknowledged: bool,
+}
+
+/// Esito che il thread di eliminazione consegna alla UI.
+pub struct DeleteResult {
+    pub pending: PendingDelete,
+    pub outcome: Result<DeleteOutcome, String>,
 }
 
 /// Una cartella del percorso mostrato nel breadcrumb.
@@ -64,6 +84,10 @@ pub struct MacDirViewsApp {
     pub items: Vec<TreemapItem>,
     pub total_size: u64,
     pub selected: Option<Selection>,
+
+    pub pending_delete: Option<PendingDelete>,
+    pub deleting: Arc<AtomicBool>,
+    pub delete_result: Arc<Mutex<Option<DeleteResult>>>,
 }
 
 impl MacDirViewsApp {
@@ -89,11 +113,18 @@ impl MacDirViewsApp {
             items: Vec::new(),
             total_size: 0,
             selected: None,
+            pending_delete: None,
+            deleting: Arc::new(AtomicBool::new(false)),
+            delete_result: Arc::new(Mutex::new(None)),
         }
     }
 
     pub fn is_scanning(&self) -> bool {
         self.scanning.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    pub fn is_deleting(&self) -> bool {
+        self.deleting.load(std::sync::atomic::Ordering::Acquire)
     }
 
     /// L'elemento della treemap corrispondente alla selezione, se ancora presente.
