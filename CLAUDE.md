@@ -217,6 +217,21 @@ Regole:
 - **Evitare duplicazioni.** Prima di scrivere qualcosa di nuovo, verificare
   se esiste già nel codebase.
 
+### Test a fine iterazione
+
+I test manuali li esegue **sempre Claude**, a ogni fine di iterazione. L'utente non deve fare nulla
+manualmente e non va mai invitato a "provare l'app" al posto di Claude.
+
+- Eseguire `cargo test` e `cargo clippy --all-targets`.
+- Avviare l'app reale e percorrere i casi di `docs/test-matrix.md` della funzionalità, più le
+  regressioni `TC-REG-*`, con click e digitazione veri (computer-use). Le app egui disegnano su un
+  canvas: i click sulla treemap richiedono il controllo a schermo intero; un binario nudo va
+  impacchettato in un `.app` temporaneo (nella scratchpad) per poter chiedere l'accesso.
+- Segnare ✅ in `docs/test-matrix.md` solo i casi davvero provati; ciò che non è stato possibile
+  provare resta 🔄 ed è dichiarato in `it-XX.md` e nella risposta finale, con il motivo.
+- Solo se un caso è davvero impossibile da automatizzare (es. un permesso di sistema che richiede la
+  password dell'utente) si chiede all'utente di eseguire quel singolo passo, dicendo perché.
+
 ### Nomenclatura e stile
 
 - Usare le convenzioni di nomenclatura standard del linguaggio scelto in modo coerente.
@@ -400,7 +415,7 @@ Dopo ogni iterazione significativa, aggiornare **obbligatoriamente**:
 Un'iterazione è completa solo quando tutte queste condizioni sono vere:
 
 - [ ] Il codice compila senza errori e senza warning non giustificati
-- [ ] La funzionalità è testata su dispositivo o emulatore reale
+- [ ] La funzionalità è testata da Claude sull'app reale (non dall'utente), come da "Test a fine iterazione"
 - [ ] I casi limite della funzionalità sono stati verificati manualmente
 - [ ] I tre stati UI (loading / errore / empty) sono gestiti dove applicabile
 - [ ] Nessuna credenziale o dato sensibile è nel codice committato

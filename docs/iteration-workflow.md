@@ -71,16 +71,13 @@ Regole durante l'implementazione:
 
 ## Passo 5 — Verifica e commit
 
-Al termine del codice, indicare all'utente esattamente come verificare
-che la funzionalità funzioni:
+Al termine del codice, **Claude esegue personalmente tutti i test**: l'utente non deve
+verificare nulla a mano.
 
-- quali azioni compiere nell'app (percorso preciso, non generico)
-- quali risultati attendersi per ogni azione
-- quali casi limite testare e come
-
-I casi da verificare sono quelli documentati in `docs/test-matrix.md` per questa
-funzionalità. Se non sono ancora presenti, aggiungerli alla matrice prima di
-procedere con i test.
+1. Aggiungere a `docs/test-matrix.md` i casi della funzionalità, se non ci sono già.
+2. Eseguire `cargo test` e `cargo clippy --all-targets`.
+3. Avviare l'app reale e percorrere i casi della matrice con click e digitazione veri
+   (computer-use; i dettagli operativi sono in `CLAUDE.md`, sezione "Test a fine iterazione").
 
 Includere sempre almeno:
 
@@ -88,7 +85,11 @@ Includere sempre almeno:
 - il caso con input vuoto o assente
 - il caso con errore di rete o dato non disponibile
 
-Una volta che l'utente conferma il funzionamento, eseguire il commit:
+Segnare ✅ nella matrice solo i casi davvero provati. Un caso che non si è potuto provare resta
+🔄 ed è dichiarato nel file di iterazione con il motivo; solo per un passo davvero impossibile da
+automatizzare si chiede all'utente di eseguirlo.
+
+Quando i test sono superati, eseguire il commit:
 
 ```
 git add [file specifici, mai git add .]
@@ -126,7 +127,7 @@ Non procedere al Passo 7 finché ci sono problemi aperti.
 Prima del merge, verificare che ogni punto della checklist sia soddisfatto:
 
 - [ ] Il codice compila senza errori e senza warning non giustificati
-- [ ] La funzionalità è testata su dispositivo o emulatore reale
+- [ ] La funzionalità è testata da Claude sull'app reale
 - [ ] I casi limite sono stati verificati manualmente
 - [ ] I tre stati UI (loading / errore / empty) sono gestiti dove applicabile
 - [ ] Nessuna credenziale o dato sensibile è presente nel codice committato

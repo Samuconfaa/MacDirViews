@@ -46,7 +46,8 @@ aggiungiamo il login
 
 **Cosa succede**: Claude raccoglie e chiarisce i requisiti, crea il branch
 di iterazione da `develop`, redige il file `docs/iterations/it-XX.md` e
-aspetta l'approvazione prima di scrivere qualsiasi codice. Alla fine esegue
+aspetta l'approvazione prima di scrivere qualsiasi codice. A codice finito esegue
+i test sull'app reale (l'utente non deve provare nulla) e poi esegue
 il merge su `develop` con `--no-ff`.
 
 **Processo completo**: `docs/iteration-workflow.md`
