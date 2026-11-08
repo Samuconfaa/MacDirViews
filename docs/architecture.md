@@ -2,325 +2,260 @@
 
 ## Obiettivo di questo documento
 
-Descrivere l'organizzazione tecnica dell'applicazione: i layer che la compongono,
-le responsabilità di ciascuno, le regole di dipendenza tra di essi e il flusso
-dei dati tra i componenti.
-
-Questo documento deve essere aggiornato ogni volta che una decisione architetturale
-cambia. Un'architettura documentata solo all'inizio e non aggiornata è fuorviante.
+Descrivere l'organizzazione tecnica di DirTreeView: i layer, le responsabilità, le regole di
+dipendenza e il flusso dei dati. Va aggiornato ogni volta che una decisione architetturale cambia.
 
 ---
 
 ## Principi architetturali adottati
 
-<!-- Indicare i principi che guidano tutte le decisioni tecniche.
-     Questi principi devono essere sufficientemente concreti da poter
-     risolvere ambiguità quando sorge una scelta di design. -->
-
-1. **Separazione delle responsabilità**: ogni componente ha un solo motivo per cambiare.
-2. **Dipendenze verso l'interno**: i layer esterni dipendono da quelli interni, mai il contrario.
-3. **Testabilità**: la logica di business deve poter essere verificata in isolamento.
-4. **Esplicitezza degli stati**: ogni stato visibile dell'applicazione deve essere
-   rappresentato da una proprietà esplicita, non derivato implicitamente.
-5. **Nessun errore silenzioso**: ogni eccezione viene intercettata, loggata e comunicata.
-6. **Immutabilità dei dati dove possibile**: i modelli di dati non vengono modificati
-   in-place; si creano nuove istanze con i valori aggiornati.
+1. **Separazione delle responsabilità**: scanner, albero, duplicati, protezioni e UI sono moduli distinti.
+2. **Dipendenze verso l'interno**: la UI dipende da stato e servizi, mai il contrario.
+3. **Testabilità**: la logica (scanner, `DirTree`, squarify, protezioni, duplicati) si verifica senza UI.
+4. **Esplicitezza degli stati**: ogni stato visibile è un campo esplicito, non derivato da più condizioni.
+5. **Nessun errore silenzioso**: ogni errore è intercettato, registrato e mostrato in `status`.
+6. **La UI non blocca mai**: ogni operazione su disco gira in un thread worker; il thread UI non tiene mai un lock durante il disegno.
+7. **Un solo punto per ogni regola**: protezioni, formattazione dimensioni e colori vivono in un modulo ciascuno.
 
 ---
 
 ## Pattern architetturale
 
-<!-- Descrivere il pattern principale adottato e la motivazione.
-     Indicare chiaramente cosa rientra in ogni layer e cosa NON vi rientra.
-     Includere le regole di dipendenza tra i layer. -->
+### Immediate-mode UI con controller di stato
 
-### [Nome del pattern, es. MVVM / Clean Architecture / MVC / MVP]
-
-[Descrizione sintetica del pattern e del perché è stato scelto per questo progetto]
+La UI è egui (immediate mode): a ogni frame `update()` ridisegna da zero leggendo lo stato.
+`DirTreeViewApp` è lo stato dell'applicazione e fa da controller (equivalente di ViewModel); le funzioni
+in `app/ui/` sono la presentazione e si limitano a disegnare e a chiamare azioni di `app/actions.rs`.
+Servizi e modelli non conoscono egui.
 
 ### Regole di dipendenza tra layer (obbligatorie)
 
 ```
-[Layer Presentazione]
+[app/ui]            presentazione egui (disegno, input)
        ↓ dipende da
-[Layer Logica / ViewModel / Controller]
+[app (mod, update, actions)]   stato + controller + thread worker
        ↓ dipende da
-[Layer Servizi / Use Case]
+[scanner, system]   servizi: scansione, junk, duplicati, disco, protezioni, cestino
        ↓ dipende da
-[Layer Dati / Repository / API]
+[modelli]           DirTree, DirNode, FileInfo, Block (dati puri)
 ```
 
-- Il layer presentazione NON contiene logica di business.
-- Il layer logica NON conosce i dettagli dell'interfaccia grafica.
-- Il layer servizi NON conosce il framework UI.
-- Il layer dati NON contiene logica di business.
-- Le interfacce/contratti sono definiti dal layer che li usa, non da chi li implementa.
+- `app/ui` NON contiene logica di business né I/O su disco.
+- `scanner` e `system` NON importano `egui`/`eframe`.
+- I modelli (`scanner/tree.rs`, `app/block.rs`) non dipendono da altri layer.
+- `utils` è senza stato e non dipende da nessun layer.
+- Nessun lock tenuto durante il disegno: `refresh()` copia i dati in locale e rilascia.
 
 ---
 
 ## Componenti principali
 
-<!-- Per ogni componente descrivere: cosa fa, cosa NON deve fare,
-     e come comunica con gli altri componenti.
-     La colonna "NON deve" è importante quanto "Responsabilità". -->
-
 | Componente | Responsabilità | NON deve | Comunica con |
 |-----------|---------------|----------|--------------|
-| **Presentazione** (View / Screen / Page) | Layout, binding dati, feedback visivo, intercettare input utente | Contenere logica, fare chiamate di rete, accedere direttamente ai dati | ViewModel / Controller |
-| **ViewModel / Controller** | Stato della UI, comandi, orchestrazione delle operazioni, trasformazione dati per la vista | Conoscere dettagli del framework UI, accedere direttamente alla rete o al DB | Servizi, Modelli |
-| **Servizi** | Operazioni di dominio, chiamate API, accesso alla persistenza locale, regole di business | Conoscere il framework UI, dipendere dal layer presentazione | Repository, API client, Storage |
-| **Repository / Data source** | Accesso ai dati (remoti o locali), cache, serializzazione | Contenere logica di business, conoscere la UI | API esterne, Storage locale |
-| **Modelli / DTO** | Strutture dati pure, senza logica o dipendenze | Dipendere da altri layer, contenere logica | Tutti i layer (passati come dati) |
-| **Utilità / Helper** | Funzioni condivise senza stato (formattazione, validazione, conversione) | Dipendere da layer specifici, contenere stato | Chiamati dove necessario |
+| **app/ui/** | Disegno di barre, treemap, albero, pannello, dialog; intercetta input | Fare I/O, contenere regole di business | `DirTreeViewApp`, `actions` |
+| **app/mod.rs, update.rs** | Stato (`DirTreeViewApp`), enum di vista/filtro/strumento, ciclo `update()` | Conoscere dettagli di scansione | `actions`, `ui`, risultati dei thread |
+| **app/actions.rs** | Avvio/stop scansione, navigazione, eliminazione, sync live, avvio junk/duplicati, `refresh()` | Disegnare | `scanner`, `system` |
+| **app/block.rs, squarify.rs** | Modello `Block`, algoritmo squarified treemap | Conoscere egui o il disco | `app/ui` |
+| **scanner/walker.rs** | Scansione parallela, dimensioni reali, hard link, top file, directory saltate | Conoscere la UI | `tree`, `system/protection` |
+| **scanner/tree.rs** | `DirTree`, nodi, rollup, rimozione propagata | Fare I/O | tutti (dati) |
+| **scanner/junk.rs** | Ricerca artefatti e cache | Eliminare file | `system/protection` |
+| **scanner/duplicates.rs** | Ricerca duplicati verificati | Eliminare file | `system/protection` |
+| **system/disk.rs** | Capienza volume (statvfs / GetDiskFreeSpaceExW) | Spawnare processi esterni | OS |
+| **system/protection.rs** | Cartelle da saltare, percorsi non eliminabili, elenco volumi | Avere stato | `walker`, `actions` |
+| **system/finder.rs** | Apri nel file manager, Cestino (crate `trash`), etichette per SO | Conoscere la UI | OS |
+| **system/process.rs** | Privilegi (root/elevato), riavvio come admin | Conoscere la UI | OS |
+| **utils/** | Colore per nome/estensione, `fmt_size` | Avere stato | chiunque |
+| **strings.rs** | Tutte le stringhe UI in italiano | Contenere logica | `app/ui` |
 
 ---
 
 ## Struttura delle cartelle
 
-<!-- Definire la struttura di directory che riflette l'architettura.
-     La struttura deve essere leggibile da uno sviluppatore nuovo al progetto.
-     Ogni cartella deve avere uno scopo non ambiguo.
-     Se una cartella contiene solo un file, probabilmente non serve. -->
+Il progetto è un singolo crate Rust con `Cargo.toml` alla radice e il codice direttamente in `src/`
+(eccezione documentata alla struttura `src/<servizio>/` del template: non esistono servizi separati).
 
 ```
-ProjectRoot/
+MacDirViews/
+├── Cargo.toml
+├── assets/                    ← icon.png, icon.icns
 ├── src/
-│   ├── api/                  ← backend / API REST o GraphQL
-│   │   ├── Models/
-│   │   ├── Services/
-│   │   ├── Repositories/
-│   │   └── Config/
-│   ├── web/                  ← frontend / sito web
-│   │   ├── Components/
-│   │   ├── Pages/
-│   │   └── Services/
-│   ├── mobile/               ← app mobile
-│   │   ├── ViewModels/
-│   │   ├── Views/
-│   │   └── Services/
-│   ├── worker/               ← processi in background, job, queue
-│   └── shared/               ← modelli, tipi e utilità condivisi tra servizi
-│       (creare solo le cartelle effettivamente necessarie al progetto)
-├── tests/
-│   ├── Unit/
-│   └── Integration/
-├── docs/
-└── [file di configurazione del progetto]
+│   ├── main.rs                ← NativeOptions + run_native
+│   ├── constants.rs           ← APP_NAME, MAX_BLOCKS = 50, MAX_TOP_FILES = 20
+│   ├── icon.rs
+│   ├── strings.rs             ← tutte le stringhe UI (italiano)
+│   ├── app/
+│   │   ├── mod.rs             ← DirTreeViewApp, ViewMode, AgingFilter, ActiveTool
+│   │   ├── update.rs
+│   │   ├── actions.rs
+│   │   ├── block.rs
+│   │   ├── squarify.rs
+│   │   └── ui/                ← top_bar, nav_bar, side_panel, central, tree_view,
+│   │                             folder_menu, delete_dialog, junk_dialog, duplicates_dialog,
+│   │                             compare_dialog
+│   ├── scanner/               ← walker, tree, junk, duplicates, export, cache, compare
+│   ├── system/                ← disk, finder, process, protection, watcher
+│   └── utils/                 ← color, format
+├── tests/                     ← test di integrazione (hard link, duplicati, scansione)
+├── .github/workflows/         ← CI
+└── docs/
 ```
+
+---
+
+## Concorrenza e stato condiviso
+
+Regola cardine: scansione, calcolo disco, junk, duplicati, eliminazione, export, cache e confronto
+girano in `std::thread::spawn` (la scansione usa in più `rayon`/`crossbeam`).
+
+| Stato | Tipo | Scritto da | Letto da |
+|-------|------|-----------|----------|
+| `scanning`, `scan_completed`, `cancel_flag` | `Arc<AtomicBool>` | actions / worker | UI |
+| `tree` | `Arc<Mutex<DirTree>>` (`parking_lot`) | thread di scansione, sync, eliminazione | `refresh()` |
+| `files_counter` | `Arc<AtomicU64>` | worker | UI |
+| risultati dei thread (`disk_usage_result`, `junk_result`, `duplicates_result`, `delete_result`, `admin_msg`, …) | `Arc<Mutex<Option<T>>>` | worker | `update()` con `.take()` |
+
+- `refresh()` copia `top10`, `blocks`, `total_size`, `top_files`, `skipped_*` in campi locali e rilascia il lock.
+- Un panic in un worker è catturato con `catch_unwind`; l'errore finisce in `status`, la UI non crasha.
+- Durante la scansione: `ctx.request_repaint_after(100 ms)`; a fine scansione `refresh()` + `refresh_disk_usage()`.
 
 ---
 
 ## Iniezione delle dipendenze
 
-<!-- Descrivere come vengono risolte le dipendenze tra i componenti.
-     Specificare: dove vengono registrate, come vengono iniettate, chi le crea.
-     Un sistema di DI non documentato porta a dipendenze occulte. -->
-
-### Regole
-
-- Tutte le dipendenze devono essere dichiarate esplicitamente nel costruttore
-  (o tramite il meccanismo di DI del framework scelto).
-- Nessun componente deve creare direttamente le proprie dipendenze con `new`
-  se queste dipendenze hanno effetti collaterali o richiedono configurazione.
-- I servizi che accedono a risorse condivise (rete, database) devono essere
-  registrati come singleton o con ciclo di vita esplicito.
-- I ViewModel devono ricevere i servizi tramite iniezione, non cercarli attivamente.
-
-### Registrazione
-
-[Descrivere dove e come vengono registrati i servizi nell'applicazione,
-es. file di bootstrap, contenitore DI, factory manuale]
+Non esiste un contenitore DI. Le dipendenze sono passate esplicitamente come argomenti: le funzioni dei
+servizi ricevono `Arc` condivisi, flag di cancellazione e callback di avanzamento; `DirTreeViewApp`
+costruisce e possiede lo stato in `new()`. Nessun singleton globale mutabile.
 
 ---
 
 ## Flusso dati tipico
 
-<!-- Descrivere il percorso che compie un'azione dell'utente
-     dalla View fino alla risposta finale.
-     Questo schema deve essere applicato coerentemente in tutta l'app. -->
-
-### Operazione di lettura (es. caricamento lista)
+### Scansione
 
 ```
 Utente
-  → [View] intercetta evento (tap, scroll, init)
-  → [ViewModel] imposta IsBusy = true, chiama ServiceAsync()
-  → [Service] chiama Repository.GetAsync()
-  → [Repository] effettua richiesta remota o legge da cache
-  → [Repository] deserializza risposta in DTO
-  → [Service] converte DTO in Model, applica logica di dominio
-  → [ViewModel] riceve Model, aggiorna proprietà osservabili
-  → [ViewModel] imposta IsBusy = false, HasData = true
-  → [View] aggiorna automaticamente la visualizzazione tramite binding
+  → [ui/top_bar] preme "Avvia scansione"
+  → [actions::start_scan] azzera lo stato, imposta scanning = true, spawn del thread
+  → [scanner::walker] N worker leggono le directory, accumulano batch (DirBatch)
+  → [thread principale scanner] inserisce nel DirTree locale, pubblica periodicamente nel Mutex condiviso
+  → [update] a ogni frame: refresh() copia i dati e rilascia il lock
+  → [ui/central] ridisegna treemap con i blocchi correnti
+  → a fine scansione: rebuild_cumulative_sizes, scan_completed = true, durata e file contati in status
 ```
 
-### Operazione di scrittura (es. salvataggio)
+### Eliminazione
 
 ```
 Utente
-  → [View] intercetta azione (tap su "Salva")
-  → [ViewModel] valida input, chiama SaveAsync(model)
-  → [Service] applica logica pre-salvataggio (es. deduplicazione)
-  → [Repository] persiste il dato nello storage locale
-  → [Service] restituisce esito (successo / errore)
-  → [ViewModel] aggiorna stato (messaggio conferma o ErrorMessage)
-  → [View] mostra feedback all'utente
+  → [ui/delete_dialog] conferma
+  → [actions] spawn del thread di eliminazione
+  → [thread] rivaluta is_deletion_forbidden, poi trash::delete o remove (senza seguire symlink)
+  → [thread] scrive l'esito in delete_result
+  → [update] .take() → apply_deletion aggiorna DirTree (rimozione + rollup) → refresh()
 ```
 
 ---
 
 ## Gestione degli stati UI
 
-<!-- Ogni schermata che carica dati deve gestire esplicitamente tutti gli stati.
-     Stato non esplicito = stato non testabile = bug nascosti. -->
+La scansione e ogni strumento hanno stato esplicito, non derivato.
 
-### Proprietà obbligatorie in ogni ViewModel con dati asincroni
+| Campo | Tipo | Descrizione |
+|-------|------|-------------|
+| `scanning` | `AtomicBool` | scansione in corso (loading) |
+| `status` / `error_message` | `String` | messaggio di errore o informazione; vuoto = nessun errore |
+| `has_data` | `bool` | albero popolato e visualizzabile |
+| `is_empty` | `bool` | scansione terminata senza elementi |
 
-| Proprietà | Tipo | Valore iniziale | Descrizione |
-|-----------|------|----------------|-------------|
-| `IsBusy` | bool | false | Operazione asincrona in corso |
-| `ErrorMessage` | string | "" | Messaggio di errore (vuoto = nessun errore) |
-| `HasError` | bool | false | Derivato da ErrorMessage, per binding visibile |
-| `HasData` | bool | false | Dati presenti e visualizzabili |
-| `IsEmpty` | bool | false | Richiesta completata con risultato vuoto |
-
-### Regola di mutua esclusività degli stati
-
-In ogni momento deve essere vero uno e uno solo tra:
-
-- `IsBusy = true` (caricamento in corso)
-- `HasError = true` (errore, nessun dato)
-- `IsEmpty = true` (nessun risultato, operazione OK)
-- `HasData = true` (dati presenti)
-
-### Comportamento della View per ogni stato
+In ogni momento è vero uno solo tra: scansione in corso, errore senza dati, vuoto, dati presenti.
+Lo stesso schema (in corso / errore / vuoto / risultati) vale per Junk Cleaner, Duplicate Finder,
+export, cache e confronto.
 
 | Stato | Elemento visivo atteso |
 |-------|----------------------|
-| `IsBusy` | Indicatore di caricamento visibile, contenuto nascosto o bloccato |
-| `HasError` | Messaggio di errore visibile + pulsante "Riprova" |
-| `IsEmpty` | Messaggio "Nessun risultato" appropriato al contesto |
-| `HasData` | Contenuto principale visibile, nessun indicatore di stato |
+| in corso | indicatore di avanzamento, file/s, pulsante Ferma |
+| errore | messaggio rosso con azione suggerita |
+| vuoto | "Nessun elemento" appropriato al contesto |
+| dati | contenuto principale |
 
 ---
 
 ## Gestione degli errori
 
-<!-- La gestione degli errori deve essere uniforme in tutta l'app.
-     Documentare qui le convenzioni adottate, non lasciarle implicite. -->
-
-### Gerarchia di gestione
-
-1. **Repository / Data source**: cattura errori di rete, I/O, parsing.
-   Li converte in eccezioni di dominio o risultati tipizzati (es. `Result<T>`).
-2. **Service**: cattura eccezioni dal repository, applica logica di fallback
-   (es. dati cached), ri-lancia solo se il fallback non è possibile.
-3. **ViewModel**: cattura tutte le eccezioni nei blocchi `try/catch`,
-   imposta `ErrorMessage`, imposta `IsBusy = false`.
-   Non propaga mai eccezioni verso la View.
-4. **View**: non cattura mai eccezioni. Risponde solo ai cambiamenti di stato del ViewModel.
-
-### Categorie di errori e messaggi
+1. **Servizi** (`scanner`, `system`): restituiscono `Result` con errori tipizzati o messaggi; non usano `unwrap()` su I/O né sui lock (`parking_lot`).
+2. **Thread worker**: avvolgono il lavoro in `catch_unwind`; scrivono l'esito (ok o errore) nel risultato condiviso.
+3. **Controller (`app`)**: converte l'errore in testo italiano in `status`, mai stack trace.
+4. **UI**: non cattura errori, mostra solo lo stato.
 
 | Categoria | Causa | Messaggio utente | Azione suggerita |
 |-----------|-------|-----------------|-----------------|
-| Rete assente | Nessuna connessione | "Nessuna connessione disponibile" | Pulsante "Riprova" |
-| Timeout | Risposta troppo lenta | "La richiesta ha impiegato troppo tempo" | Pulsante "Riprova" |
-| Errore server (5xx) | Problema lato API | "Servizio temporaneamente non disponibile" | Riprova più tardi |
-| Errore client (4xx) | Richiesta non valida | "Richiesta non valida" (dettaglio in log) | Nessuna azione utente |
-| Parsing fallito | Struttura dati inattesa | "Dati ricevuti non validi" | Pulsante "Riprova" |
-| Storage pieno | Spazio disco esaurito | "Spazio insufficiente sul dispositivo" | Indicare dove liberare spazio |
+| Permesso negato | cartella non leggibile | elenco "Cartelle saltate" | guida Accesso completo / riavvia come admin |
+| Percorso non valido | inesistente o file | "Il percorso non è una cartella" | correggere il percorso |
+| Eliminazione rifiutata | percorso protetto | "Percorso protetto: eliminazione non consentita" | nessuna |
+| Cestino fallito | errore `trash` | "Impossibile spostare nel Cestino" | riprovare |
+| Cache non valida | file corrotto/versione | "Cache non valida, ignorata" | riscansionare |
+| Disco pieno | scrittura export/cache | "Spazio insufficiente" | liberare spazio |
+| Panic worker | bug | "Errore interno nell'operazione" (dettaglio in log) | riprovare |
 
-### Regole obbligatorie
-
-- Ogni blocco `catch` deve fare almeno una di queste tre cose:
-  (1) gestire l'errore in modo definitivo, (2) loggarlo, (3) propagarlo verso l'alto.
-- Un `catch` vuoto o con solo `return null` è un anti-pattern vietato.
-- Il messaggio mostrato all'utente non deve mai contenere stack trace o tecnicismi.
-- Il log interno deve contenere informazioni sufficienti per il debug (tipo eccezione,
-  contesto, parametri rilevanti).
+Regole: ogni `catch`/ramo di errore fa almeno una cosa utile (gestisce, logga, propaga); nessun
+errore ignorato con `let _ =` senza motivazione; nessun `unwrap()` su valori che possono fallire a runtime.
 
 ---
 
 ## Persistenza locale
 
-<!-- Descrivere quali dati vengono salvati localmente, con quale tecnologia
-     e con quale ciclo di vita. -->
-
 | Dato | Tecnologia scelta | Motivazione | Ciclo di vita |
 |------|------------------|-------------|--------------|
-| [Preferiti utente] | [SQLite / file / key-value store] | [struttura relazionale / semplicità] | [permanente fino a cancellazione esplicita] |
-| [Impostazioni] | [key-value store] | [coppie chiave-valore semplici] | [permanente] |
-| [Cache dati remoti] | [SQLite / file / memoria] | [riuso tra sessioni / velocità] | [TTL: X ore, invalidata a logout] |
-| [Sessione utente] | [storage sicuro di sistema] | [dati sensibili] | [fino al logout] |
+| Cache ultima scansione | file nella directory cache di sistema (`dirs`), formato versionato | riapertura rapida, base per il confronto | fino a nuova scansione |
+| Report esportati | CSV / JSON scelti dall'utente | consultazione esterna | decisi dall'utente |
 
-### Regole per la persistenza
-
-- Nessun accesso diretto allo storage dalla View o dal ViewModel.
-  Tutto passa attraverso il Repository o il Service.
-- La struttura dello storage deve essere versionate: ogni modifica
-  alla struttura dati locale deve includere una migrazione.
-- I dati in cache devono avere un timestamp di creazione e una logica
-  di invalidazione esplicita.
+- Il formato della cache ha un numero di versione; versione diversa o file corrotto → ignorata con messaggio.
+- Nessun accesso diretto allo storage dalla UI: passa dal controller e dai servizi in `scanner/`.
+- Il formato serializzato (dipendenza `serde` o scrittura manuale) sarà deciso nell'iterazione 11, con approvazione esplicita.
 
 ---
 
 ## Sicurezza
 
-<!-- Queste regole non sono opzionali. Documentarle qui rende esplicito
-     cosa deve essere verificato prima di ogni rilascio. -->
-
 ### Credenziali e segreti
 
-- **Nessuna chiave API, password o token** deve apparire nel codice sorgente
-  o nei file committati nel repository.
-- Le credenziali per l'ambiente di sviluppo vengono gestite tramite
-  variabili d'ambiente o file locali esclusi dal controllo versione.
-- Le credenziali per la produzione vengono gestite tramite
-  [specificare: CI/CD secrets, vault, ecc.].
+- Nessuna chiave, password o token nel codice; il progetto non usa servizi remoti.
 
 ### Validazione degli input
 
-- Ogni dato proveniente dall'utente deve essere validato prima dell'uso,
-  al massimo al livello del ViewModel o del Service.
-- La lunghezza massima degli input deve essere limitata sia lato UI che lato logica.
-- I dati ricevuti da API esterne non devono essere considerati affidabili:
-  validare struttura e tipi prima dell'uso.
+- Percorsi espansi (`~`), verificati come cartelle esistenti prima di scansionare.
+- Eliminazione: `is_deletion_forbidden` valutato nel dialog **e** nel thread; `symlink_metadata` per non seguire symlink;
+  mai fuori dall'albero scansionato.
+- Duplicati: hash BLAKE3 a 256 bit dell'intero file (prefiltro parziale mai usato come prova);
+  hard link (stesso `(dev, ino)`) esclusi; in ogni gruppo almeno una copia resta non selezionata.
 
 ### Dati locali sensibili
 
-- Dati considerati sensibili (token, dati personali) devono essere salvati
-  tramite lo storage protetto del sistema operativo, non in plain text.
-- Definire esplicitamente quali dati sono "sensibili" nel contesto di questo progetto:
-  [elencare qui i dati sensibili specifici]
+- Nessun dato sensibile salvato; la cache contiene solo percorsi e dimensioni, nella directory cache dell'utente.
 
 ---
 
 ## Estendibilità
 
-<!-- Descrivere le decisioni architetturali che facilitano l'aggiunta di funzionalità
-     future, senza però progettare per requisiti non esistenti. -->
+L'architettura consente di:
 
-L'architettura adottata consente di:
-
-- Aggiungere nuove schermate senza modificare quelle esistenti (se la navigazione è dichiarativa).
-- Sostituire l'implementazione di un servizio con un mock per i test (tramite interfacce).
-- Aggiungere nuovi provider di dati (es. seconda API, database diverso) senza
-  toccare la logica di presentazione.
-- Modificare la tecnologia di persistenza locale cambiando solo il Repository concreto.
+- aggiungere un nuovo strumento (come Junk Cleaner) con un modulo in `scanner/` + un dialog in `app/ui/` + una variante di `ActiveTool`;
+- aggiungere una piattaforma isolando il codice in `system/` con `#[cfg(...)]`;
+- sostituire il formato di cache cambiando solo `scanner/cache.rs`.
 
 **Non progettare per requisiti non presenti nella specifica.**
-L'estendibilità deriva dall'architettura pulita, non dall'aggiunta di astrazioni preventive.
 
 ---
 
 ## Decisioni architetturali rilevanti
 
-<!-- Tracciare le decisioni importanti con la loro motivazione.
-     Questo aiuta a capire perché il codice è fatto in un certo modo
-     e a non tornare indietro su scelte già valutate. -->
-
 | Data | Decisione | Motivazione | Alternative considerate |
 |------|-----------|-------------|------------------------|
-| [GG/MM/AAAA] | [es. Uso di pattern Result<T> invece di eccezioni] | [es. evitare eccezioni per flussi normali] | [throw/catch puro] |
-| [GG/MM/AAAA] | [...] | [...] | [...] |
+| 08/11/2026 | UI nativa con egui/eframe, senza web runtime | prestazioni, binario unico, GPU | Tauri, Electron, iced, slint |
+| 08/11/2026 | Crate singolo con `src/` radice (eccezione al template `src/<servizio>/`) | un solo eseguibile, nessun servizio separato | `src/desktop/` annidato |
+| 08/11/2026 | Dimensione reale su disco (`blocks * 512`) e dedup hard link per `(dev, ino)` | coerenza con `du`, sparse file | dimensione nominale |
+| 08/11/2026 | `parking_lot::Mutex` + `AtomicBool` | niente poisoning, lock veloci | `std::sync::Mutex` |
+| 08/11/2026 | `dirs` al posto di `dirs-next` | `dirs-next` non più mantenuto | `dirs-next`, `std::env::home_dir` |
+| 08/11/2026 | Set di hard link a shard con `std` invece di `dashmap` | zero dipendenze extra | `dashmap` |
+| 08/11/2026 | UI solo in italiano, stringhe in `strings.rs` | uso personale; scelta dell'autore | i18n IT/EN con locale di sistema |
+| 08/11/2026 | Cloni APFS non deduplicati | non rilevabili con `stat`; documentato | API `clonefile` specifiche |

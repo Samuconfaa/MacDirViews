@@ -2,78 +2,75 @@
 
 ## Titolo del progetto
 
-[Nome dell'applicazione]
+DirTreeView
 
 ---
 
 ## Obiettivo del piano
 
-<!-- Questo documento traduce la specifica (spec.md) in un piano
-     di lavoro concreto: iterazioni sequenziali, ciascuna con obiettivo
-     verificabile, file coinvolti e criteri di completamento.
-     Il piano non è immutabile: va aggiornato se le priorità cambiano,
-     ma ogni cambiamento deve essere documentato e motivato. -->
-
-Trasformare le funzionalità descritte in `spec.md` in un insieme di iterazioni
-incrementali, ognuna consegnabile e verificabile in modo autonomo.
+Trasformare le funzionalità F1–F13 descritte in `spec.md` in 13 iterazioni incrementali, ognuna
+consegnabile e verificabile in modo autonomo. Il piano segue l'ordine: scheletro e scanner → UI
+treemap → navigazione → eliminazione → filtri/albero → disco → sync → junk → duplicati → Windows →
+export/cache/confronto → Linux → CI e README.
 
 ---
 
 ## Architettura prevista
 
-<!-- Sintetizzare le scelte architetturali. Il dettaglio sta in architecture.md.
-     Qui indicare solo le scelte che influenzano la struttura delle iterazioni. -->
-
-- **Pattern**: [es. MVVM / Clean Architecture / MVC]
-- **Navigazione**: [es. gerarchica / a tab / a menu laterale / mista]
-- **Layer principali**: Presentazione → ViewModel/Controller → Servizi → Repository → Dati
-- **Persistenza locale**: [es. SQLite / key-value store / file]
-- **Comunicazione remota**: [es. HTTP client asincrono / GraphQL / WebSocket]
-- **Iniezione dipendenze**: [es. contenitore DI built-in / manuale / framework specifico]
+- **Pattern**: immediate-mode UI (egui) con controller di stato (`DirTreeViewApp`) e servizi separati
+- **Navigazione**: finestra singola con modalità (Treemap / Albero / Split) e barra stile browser (Indietro/Avanti/Su/breadcrumb)
+- **Layer principali**: `app/ui` → `app` (stato + azioni) → `scanner` / `system` → modelli (`DirTree`, `Block`)
+- **Persistenza locale**: file di cache versionato per l'ultima scansione; export CSV/JSON
+- **Comunicazione remota**: nessuna
+- **Iniezione dipendenze**: manuale (argomenti espliciti, `Arc` condivisi)
 
 ---
 
 ## Struttura prevista delle cartelle
 
-<!-- Adattare alla struttura reale del progetto.
-     Ogni cartella deve avere uno scopo non ambiguo.
-     Non creare cartelle vuote "per il futuro". -->
-
 ```
-ProjectRoot/
+MacDirViews/
 ├── .git/
 ├── .gitignore
+├── Cargo.toml
+├── assets/            ← icon.png, icon.icns
 ├── src/
-│   ├── api/          ← backend / API REST o GraphQL
-│   ├── web/          ← frontend / sito web
-│   ├── mobile/       ← app mobile
-│   ├── worker/       ← processi in background, job, queue
-│   └── shared/       ← codice condiviso tra più servizi
-│       (creare solo le cartelle effettivamente necessarie)
+│   ├── main.rs, constants.rs, icon.rs, strings.rs
+│   ├── app/           ← mod, update, actions, block, squarify, ui/*
+│   ├── scanner/       ← walker, tree, junk, duplicates, export, cache, compare
+│   ├── system/        ← disk, finder, process, protection, watcher
+│   └── utils/         ← color, format
+├── tests/             ← integrazione
+├── .github/workflows/ ← CI e release
 ├── docs/
-│   ├── spec.md
-│   ├── plan.md               ← questo file
-│   ├── architecture.md
-│   ├── api-notes.md
-│   ├── test-matrix.md
-│   └── iterations/
-│       ├── it-01.md
-│       └── ...
+│   ├── spec.md, plan.md, architecture.md, test-matrix.md, changelog.md
+│   └── iterations/    ← it-01.md … it-13.md
 └── README.md
 ```
+
+Eccezione al template: `Cargo.toml` alla radice e codice direttamente in `src/` (un solo crate, nessun servizio separato).
 
 ---
 
 ## Dipendenze previste
 
-<!-- Elencare SOLO le dipendenze già decise, con la motivazione.
-     Non aggiungere dipendenze "nel caso servano".
-     Ogni dipendenza è un impegno di manutenzione a lungo termine. -->
+Approvate dall'autore (con la sostituzione di `dirs-next` con `dirs`). La versione esatta è la più
+recente stabile compatibile, verificata con `cargo` al momento dell'aggiunta e riportata nel file di iterazione.
 
-| Dipendenza | Versione | Scopo | Obbligatoria / Opzionale | Motivazione |
-|-----------|---------|-------|--------------------------|-------------|
-| [nome libreria] | [>=X.Y] | [cosa fa] | Obbligatoria | [perché non si usa un'alternativa built-in] |
-| [nome libreria] | [>=X.Y] | [cosa fa] | Opzionale | [quando viene aggiunta e perché] |
+| Dipendenza | Versione | Scopo | Obbligatoria / Opzionale | Motivazione | Aggiunta in |
+|-----------|---------|-------|--------------------------|-------------|------------|
+| `eframe` | 0.29 | finestra e UI immediate-mode (egui) | Obbligatoria | UI nativa GPU senza web runtime | it-02 |
+| `rfd` | 0.15 | dialog di scelta cartella nativo | Obbligatoria | nessuna alternativa built-in | it-02 |
+| `dirs` | ultima stabile | home e directory cache | Obbligatoria | sostituisce `dirs-next` (non mantenuto) | it-01 |
+| `rayon` | 1.10 | parallelismo scansione/duplicati | Obbligatoria | work-stealing già pronto | it-01 |
+| `crossbeam-channel` | 0.5 | coda di directory MPMC del walker | Obbligatoria | `std::mpsc` non è multi-consumatore | it-01 |
+| `parking_lot` | ultima stabile | `Mutex` senza poisoning | Obbligatoria | nessun `unwrap()` sui lock | it-01 |
+| `libc` | ultima stabile | `statvfs`, `geteuid` (unix) | Obbligatoria | API native senza processi esterni | it-06 |
+| `trash` | ultima stabile | Cestino cross-platform | Obbligatoria | niente osascript/PowerShell | it-04 |
+| `notify` | ultima stabile | watcher FSEvents/inotify | Obbligatoria | sync live; debounce scritto a mano | it-07 |
+| `blake3` | 1 (feature `rayon`, `mmap`) | hash dei duplicati | Obbligatoria | veloce, 256 bit | it-09 |
+| `windows-sys` | ultima stabile | `GetDiskFreeSpaceExW`, elevazione (solo Windows) | Obbligatoria su Windows | API native | it-10 |
+| `serde` + formato | da decidere | cache e export JSON | Da decidere | valutare scrittura manuale vs `serde` + `serde_json` | it-11 (approvazione dedicata) |
 
 ### Regole per le dipendenze
 
@@ -81,22 +78,22 @@ ProjectRoot/
 - Preferire sempre ciò che è già disponibile nel linguaggio o nel framework base.
 - Valutare: maturità, manutenzione attiva, licenza, dimensione del pacchetto.
 - Documentare le dipendenze rimosse con la motivazione.
+- Sostituiti rispetto alla bozza iniziale: `dirs-next` → `dirs`; `dashmap` non usato (set a shard con `std`).
 
 ---
 
 ## Strategia di versioning e branch
 
-<!-- Definire la strategia git prima di iniziare il lavoro.
-     Una strategia non documentata porta a branch orfani e merge caotici. -->
-
 ### Nomenclatura dei branch
 
-- `main` — codice stabile, sempre compilabile e testato
-- `dev` — integrazione tra le iterazioni (opzionale se team singolo)
-- `iter/XX-nome-feature` — un branch per ogni iterazione
+- `main` — versione rilasciata, solo merge da `develop` a milestone
+- `develop` — integrazione delle iterazioni completate
+- `iter/XX-nome-feature` — un branch per ogni iterazione, sempre da `develop`
 - `fix/nome-bug` — hotfix su problemi critici
 
 ### Commit semantici (obbligatori)
+
+Formato Conventional Commits, tipo in inglese, descrizione in italiano, minuscola, imperativa, senza punto.
 
 | Prefisso | Quando usarlo |
 |----------|--------------|
@@ -105,157 +102,204 @@ ProjectRoot/
 | `refactor:` | Modifica che non aggiunge funzionalità né corregge bug |
 | `docs:` | Aggiornamento documentazione |
 | `test:` | Aggiunta o modifica di test |
-| `chore:` | Aggiornamento dipendenze, configurazione CI, ecc. |
-| `style:` | Formattazione, spaziatura (nessuna logica cambiata) |
+| `chore:` | Dipendenze, configurazione, CI |
+| `style:` | Formattazione (nessuna logica cambiata) |
+| `perf:` | Miglioramento prestazioni |
+
+Esempio: `feat(scanner): aggiungi scansione parallela con dedup hard link`.
+Nessun co-autore automatico nei commit.
 
 ### Regola di merge
 
-- Un branch di iterazione viene unito a `main` solo dopo che tutti i criteri
-  della Definition of Done sono soddisfatti.
+- Un branch di iterazione viene unito a `develop` con `--no-ff` solo dopo che tutti i criteri della
+  Definition of Done sono soddisfatti.
 - Nessun merge con conflitti non risolti o test falliti.
+- `main` riceve solo merge da `develop` a milestone (MVP completato).
 
 ---
 
 ## Iterazioni previste
 
-<!-- Ogni iterazione deve:
-     - avere un obiettivo singolo e verificabile
-     - essere completabile in una sessione di lavoro ragionevole
-     - produrre un artefatto funzionante (anche se parziale)
-     - non dipendere da iterazioni non ancora completate
-     
-     Non pianificare troppe iterazioni in anticipo: le ultime saranno spesso riviste. -->
+### Iterazione 1 — Scanner e squarify
 
-### Iterazione 1 — Setup e struttura base
-
-- **Obiettivo**: creare il progetto, configurare la struttura di cartelle, inizializzare git
-- **Branch**: `iter/01-setup`
-- **File da creare**: [elenco file iniziali]
-- **File da modificare**: nessuno (nuovo progetto)
-- **Risultato verificabile**: il progetto si compila e si avvia senza errori
+- **Obiettivo**: scansione parallela accurata (blocchi reali, hard link) con `DirTree`, top file e squarify, verificabili da test
+- **Branch**: `iter/01-scanner-squarify`
+- **File da creare**: `Cargo.toml`, `.gitignore`, `src/main.rs` (harness da riga di comando), `src/constants.rs`, `src/utils/{mod,color,format}.rs`, `src/scanner/{mod,tree,walker}.rs`, `src/app/{block,squarify}.rs`, `src/system/{mod,protection}.rs`, `tests/scansione.rs`
+- **File da modificare**: nessuno (codice nuovo)
+- **Risultato verificabile**: `cargo test` passa; il totale stampato su `~` coincide con `du -sk`; hard link contati una volta
 - **Dipendenze**: nessuna
 
-### Iterazione 2 — Navigazione e schermata principale
+### Iterazione 2 — UI treemap e scansione
 
-- **Obiettivo**: implementare la struttura di navigazione e la prima schermata funzionante
-- **Branch**: `iter/02-navigazione`
-- **File da creare**: [elenco]
-- **File da modificare**: [elenco]
-- **Risultato verificabile**: l'utente può navigare tra le sezioni principali
+- **Obiettivo**: finestra nativa che scansiona senza bloccarsi e mostra la treemap con selezione
+- **Branch**: `iter/02-ui-treemap`
+- **File da creare**: `src/main.rs` (sostituisce l'harness), `src/icon.rs`, `src/strings.rs`, `src/app/{mod,update,actions}.rs`, `src/app/ui/{mod,top_bar,central}.rs`, `assets/icon.png`
+- **File da modificare**: `Cargo.toml`
+- **Risultato verificabile**: avvio, scelta cartella, scansione fluida, "Ferma" immediato, treemap con max 50 blocchi
 - **Dipendenze**: Iterazione 1
 
-### Iterazione 3 — Integrazione API e primo dato reale
+### Iterazione 3 — Navigazione
 
-- **Obiettivo**: implementare il servizio di comunicazione remota e visualizzare dati reali
-- **Branch**: `iter/03-api`
-- **File da creare**: [elenco]
-- **File da modificare**: [elenco]
-- **Risultato verificabile**: i dati reali sono visibili nella schermata principale
+- **Obiettivo**: entrare nelle cartelle e muoversi con Indietro/Avanti/Su e breadcrumb
+- **Branch**: `iter/03-navigazione`
+- **File da creare**: `src/app/ui/nav_bar.rs`
+- **File da modificare**: `src/app/{mod,actions}.rs`, `src/app/ui/central.rs`
+- **Risultato verificabile**: doppio click entra, cronologia coerente, blocchi "file"/"altri" non navigabili
 - **Dipendenze**: Iterazione 2
 
-### Iterazione 4 — Dettaglio e navigazione avanzata
+### Iterazione 4 — Eliminazione e protezioni
 
-- **Obiettivo**: implementare la schermata di dettaglio con navigazione e passaggio parametri
-- **Branch**: `iter/04-dettaglio`
-- **File da creare**: [elenco]
-- **File da modificare**: [elenco]
-- **Risultato verificabile**: cliccando un elemento si apre il dettaglio con dati corretti
+- **Obiettivo**: eliminare in sicurezza (Cestino o definitiva) con protezioni doppie e albero aggiornato senza riscansione
+- **Branch**: `iter/04-eliminazione-protezioni`
+- **File da creare**: `src/system/finder.rs`, `src/app/ui/{folder_menu,delete_dialog}.rs`
+- **File da modificare**: `Cargo.toml`, `src/system/protection.rs`, `src/scanner/tree.rs`, `src/app/{mod,actions,update}.rs`, `src/app/ui/central.rs`
+- **Risultato verificabile**: `/`, `/System`, Home rifiutate; Cestino recuperabile dal Finder; albero aggiornato
 - **Dipendenze**: Iterazione 3
 
-### Iterazione 5 — Persistenza locale
+### Iterazione 5 — Filtri, albero e split
 
-- **Obiettivo**: salvare e recuperare dati in locale in modo persistente
-- **Branch**: `iter/05-persistenza`
-- **File da creare**: [elenco]
-- **File da modificare**: [elenco]
-- **Risultato verificabile**: i dati salvati sopravvivono alla chiusura dell'app
+- **Obiettivo**: pannello laterale con filtri e classifiche, vista Albero e modalità Split
+- **Branch**: `iter/05-filtri-albero-split`
+- **File da creare**: `src/app/ui/{side_panel,tree_view}.rs`
+- **File da modificare**: `src/app/{mod,actions}.rs`, `src/app/ui/central.rs`, `src/scanner/tree.rs`
+- **Risultato verificabile**: ricerca in tempo reale, soglia logaritmica, filtro età, Top 10/Top 20, albero espandibile, Split
 - **Dipendenze**: Iterazione 4
 
-### Iterazione 6 — Gestione errori, stati UI, rifinitura
+### Iterazione 6 — Barra disco, volumi e privilegi
 
-- **Obiettivo**: gestire tutti gli stati UI (loading, errore, empty) e rifinire l'esperienza utente
-- **Branch**: `iter/06-ux-errors`
+- **Obiettivo**: mostrare capienza del volume, scegliere i volumi, indicare i privilegi e guidare l'Accesso completo al disco
+- **Branch**: `iter/06-disco-volumi-privilegi`
+- **File da creare**: `src/system/{disk,process}.rs`
+- **File da modificare**: `Cargo.toml`, `src/system/protection.rs`, `src/app/{mod,actions,update}.rs`, `src/app/ui/top_bar.rs`
+- **Risultato verificabile**: barra usato/libero corretta, menu volumi, badge Admin, guida che apre le Impostazioni di Sistema
+- **Dipendenze**: Iterazione 2
+
+### Iterazione 7 — Sincronizzazione live
+
+- **Obiettivo**: aggiornare l'albero in modo incrementale quando il filesystem cambia
+- **Branch**: `iter/07-sync-live`
+- **File da creare**: `src/system/watcher.rs`
+- **File da modificare**: `Cargo.toml`, `src/scanner/tree.rs`, `src/app/{mod,actions,update}.rs`
+- **Risultato verificabile**: creare/eliminare un file da terminale aggiorna la vista entro ~1 s; spento durante la scansione
+- **Dipendenze**: Iterazione 4
+
+### Iterazione 8 — Junk Cleaner
+
+- **Obiettivo**: trovare e pulire cache e artefatti di sviluppo verso il Cestino
+- **Branch**: `iter/08-junk-cleaner`
+- **File da creare**: `src/scanner/junk.rs`, `src/app/ui/junk_dialog.rs`
+- **File da modificare**: `src/app/{mod,actions,update}.rs`, `src/app/ui/top_bar.rs`
+- **Risultato verificabile**: elenco con dimensioni e totale, pulizia senza blocco UI, nessuna voce protetta
+- **Dipendenze**: Iterazione 4
+
+### Iterazione 9 — Duplicate Finder
+
+- **Obiettivo**: trovare duplicati senza falsi positivi e permettere di eliminarli senza perdere tutte le copie
+- **Branch**: `iter/09-duplicate-finder`
+- **File da creare**: `src/scanner/duplicates.rs`, `src/app/ui/duplicates_dialog.rs`, `tests/duplicati.rs`
+- **File da modificare**: `Cargo.toml`, `src/app/{mod,actions,update}.rs`, `src/app/ui/top_bar.rs`
+- **Risultato verificabile**: stessa size/contenuto diverso non raggruppati; hard link esclusi; almeno una copia sempre tenuta
+- **Dipendenze**: Iterazione 4
+
+### Iterazione 10 — Supporto Windows
+
+- **Obiettivo**: far funzionare tutte le funzioni esistenti su Windows
+- **Branch**: `iter/10-windows`
 - **File da creare**: nessuno previsto
-- **File da modificare**: tutti i ViewModel e le View esistenti
-- **Risultato verificabile**: l'app non crasha né rimane bloccata in nessuno scenario
-  documentato nella spec
-- **Dipendenze**: Iterazioni 3, 4, 5
+- **File da modificare**: `Cargo.toml`, `src/system/{disk,finder,process,protection}.rs`, `src/scanner/{walker,junk}.rs`
+- **Risultato verificabile**: build, clippy e test passano su Windows; scansione, disco, Cestino, UAC funzionano
+- **Dipendenze**: Iterazioni 1–9
 
-*(Aggiungere iterazioni per le funzionalità opzionali solo dopo il completamento del MVP)*
+### Iterazione 11 — Export, cache e confronto
+
+- **Obiettivo**: esportare in CSV/JSON, riaprire l'ultima scansione dalla cache e confrontare due scansioni
+- **Branch**: `iter/11-export-cache-confronto`
+- **File da creare**: `src/scanner/{export,cache,compare}.rs`, `src/app/ui/compare_dialog.rs`
+- **File da modificare**: `Cargo.toml` (solo se approvato un formato), `src/app/{mod,actions,update}.rs`, `src/app/ui/top_bar.rs`
+- **Risultato verificabile**: file export corretti, riapertura app con ultima scansione, differenze tra scansioni con delta
+- **Dipendenze**: Iterazione 5
+
+### Iterazione 12 — Supporto Linux
+
+- **Obiettivo**: far funzionare l'app su Linux
+- **Branch**: `iter/12-linux`
+- **File da creare**: nessuno previsto
+- **File da modificare**: `src/system/{finder,protection,disk,process}.rs`, `src/scanner/junk.rs`
+- **Risultato verificabile**: build, clippy e test passano su Linux; funzioni principali verificate
+- **Dipendenze**: Iterazione 10
+
+### Iterazione 13 — CI, bundle e README
+
+- **Obiettivo**: pipeline CI su macOS/Windows/Linux, bundle `.app` e README onesto in italiano
+- **Branch**: `iter/13-ci-readme`
+- **File da creare**: `.github/workflows/{ci,release}.yml`, `assets/icon.icns`
+- **File da modificare**: `Cargo.toml` (metadata bundle), `README.md`, `docs/changelog.md`
+- **Risultato verificabile**: CI verde su tre sistemi; `cargo bundle --release` produce `DirTreeView.app` con icona
+- **Dipendenze**: Iterazioni 1–12
 
 ---
 
 ## Rischi tecnici
 
-<!-- Identificare i rischi prima di iniziare, non durante lo sviluppo.
-     Aggiornare questa tabella man mano che i rischi si materializzano o si chiudono. -->
-
 | ID  | Rischio | Probabilità | Impatto | Mitigazione | Stato |
 |-----|---------|------------|---------|-------------|-------|
-| RT1 | API esterna non disponibile per i test | Media | Alto | Preparare dati mock da usare offline | Aperto |
-| RT2 | Struttura JSON diversa dalla documentazione | Media | Alto | Validare con client HTTP prima dell'integrazione | Aperto |
-| RT3 | Rate limit troppo restrittivo | Alta | Medio | Implementare cache, limitare chiamate durante sviluppo | Aperto |
-| RT4 | Scope creep non controllato | Alta | Alto | Bloccare spec prima di iniziare, non aggiungere feature non pianificate | Aperto |
-| RT5 | Tempi insufficienti per la rifinitura | Alta | Medio | Definire MVP non negoziabile, iterazione 6 è la safety net | Aperto |
-| RT6 | Dipendenze esterne aggiuntive introdotte senza valutazione | Media | Basso | Revisione esplicita a ogni iterazione | Aperto |
+| RT1 | Totale diverso da `du -sk` | Media | Alto | `blocks * 512`, test hard link, confronto manuale su `~` | Aperto |
+| RT2 | Contesa sui lock durante scansione/disegno | Media | Alto | batch, copia locale in `refresh()`, nessun lock nel disegno | Aperto |
+| RT3 | Cancellazione di un percorso critico | Bassa | Alto | `is_deletion_forbidden` doppio, Cestino di default, test | Aperto |
+| RT4 | Falsi positivi duplicati | Media | Alto | hash completo, dedup inode, test dedicati | Aperto |
+| RT5 | Nessuna macchina Windows/Linux per verifica manuale | Media | Medio | `cargo check --target`, CI su runner nativi, VM | Aperto |
+| RT6 | Scope creep | Alta | Medio | scope bloccato in `spec.md` | Aperto |
+| RT7 | Dipendenze aggiunte senza valutazione | Media | Basso | revisione a ogni iterazione | Aperto |
+| RT8 | Formato cache/export (`serde`) non deciso | Media | Basso | decisione esplicita in it-11 | Aperto |
 
 ---
 
 ## Strategia di testing
 
-<!-- Documentare l'approccio al testing prima di scrivere il codice.
-     Senza una strategia esplicita, il testing viene sempre rimandato. -->
-
 ### Test manuali (obbligatori per ogni iterazione)
 
 - Eseguire ogni caso documentato in `docs/test-matrix.md` dopo ogni iterazione.
-- Testare sia su emulatore/simulatore che su dispositivo fisico (se applicabile).
-- Documentare l'esito di ogni test in `docs/iterations/it-XX.md`.
+- Testare sull'app reale (`cargo run --release`) con cartelle vere, inclusa `~`.
+- Documentare l'esito in `docs/iterations/it-XX.md`.
 
-### Test automatici (raccomandati)
+### Test automatici
 
-- Test unitari per: servizi, repository, logica di business, parsing dati.
-- Test di integrazione per: operazioni di persistenza locale, chiamate API mockate.
-- Non è richiesto il 100% di coverage, ma la logica critica deve avere almeno un test.
+- Unitari per: `squarify`, `DirTree`, `protection`, `fmt_size`, parsing capienza disco.
+- Integrazione in `tests/` con cartelle temporanee: hard link contati una volta, duplicati (contenuto diverso, hard link esclusi), scansione.
+- `cargo clippy -- -D warnings` e `cargo test` a ogni iterazione.
 
 ### Criteri di accettazione dei test
 
 Un'iterazione non è completa se:
-- almeno un test del caso limite documentato in spec.md fallisce;
-- si è verificato un crash non intercettato durante i test manuali;
-- uno stato UI (loading / errore / empty / dati) non viene mostrato correttamente.
+- un test del caso limite documentato in `spec.md` fallisce;
+- si verifica un crash non intercettato durante i test manuali;
+- uno stato UI (in corso / errore / vuoto / dati) non viene mostrato correttamente.
 
 ---
 
 ## Strategia di documentazione
 
-<!-- La documentazione non è opzionale. Documentare dopo ogni iterazione
-     costa poco; recuperarla alla fine costa molto. -->
-
 Dopo ogni iterazione aggiornare **obbligatoriamente**:
 
 - `docs/iterations/it-XX.md` — log dell'iterazione (sempre)
 - `docs/test-matrix.md` — se sono stati aggiunti o modificati test
-- `docs/api-notes.md` — se è stata integrata o modificata una API
 - `docs/architecture.md` — se è stata presa una decisione architetturale rilevante
 - `docs/spec.md` — solo se lo scope è cambiato (con motivazione esplicita)
+- `docs/plan.md` — se il piano è stato rivisto
+- `docs/changelog.md` — sezione [Non rilasciato]
 
 ---
 
 ## Definition of Done
 
-<!-- Questi criteri si applicano a ogni singola iterazione.
-     Un'iterazione non completata secondo questi criteri non viene
-     considerata chiusa, anche se il codice è presente. -->
-
 Un'iterazione si considera **completata** quando:
 
-- [ ] Il codice compila senza errori e senza warning non giustificati
-- [ ] La funzionalità è testata su emulatore/dispositivo fisico (se applicabile)
+- [ ] Il codice compila senza errori e senza warning non giustificati (`clippy -D warnings`)
+- [ ] La funzionalità è testata sull'app reale
 - [ ] Tutti i casi limite della funzionalità sono stati verificati
-- [ ] I tre stati UI (loading, errore, empty) sono gestiti dove applicabile
+- [ ] Gli stati UI (in corso / errore / vuoto) sono gestiti dove applicabile
 - [ ] Nessuna credenziale o dato sensibile è presente nel codice committato
 - [ ] Il codice è stato letto e compreso dall'autore dopo la scrittura
 - [ ] Il file `docs/iterations/it-XX.md` è aggiornato
-- [ ] Il branch è stato unito a `main` con un commit semantico corretto
+- [ ] Il branch è stato unito a `develop` con `--no-ff` e commit semantico corretto
 - [ ] Nessuna funzionalità esistente è stata rotta (regressione verificata manualmente)

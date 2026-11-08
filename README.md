@@ -93,7 +93,6 @@ Claude esegue il merge di `develop` su `main` e crea un tag di versione.
     ├── spec.md                  ← specifica del progetto
     ├── plan.md                  ← piano di lavoro e iterazioni previste
     ├── architecture.md          ← decisioni architetturali
-    ├── api-notes.md             ← documentazione API esterne
     ├── iteration-workflow.md    ← processo passo-passo per ogni iterazione
     ├── prompt-guide.md          ← prompt disponibili e cosa attivano
     ├── test-matrix.md           ← tutti i casi di test manuali del progetto

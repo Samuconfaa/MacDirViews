@@ -2,327 +2,364 @@
 
 ## Titolo del progetto
 
-<!-- Scegliere un nome sintetico, significativo e non generico.
-     Il titolo deve rispecchiare lo scopo principale dell'applicazione. -->
-
-[Nome dell'applicazione]
+DirTreeView
 
 ---
 
 ## Descrizione sintetica
 
-<!-- Massimo 3-4 righe. Rispondere a: cosa fa l'app, per chi, quale valore offre.
-     Non descrivere la tecnologia, descrivere il prodotto. -->
-
-[Cosa fa l'app e quale problema risolve, in linguaggio orientato all'utente]
+DirTreeView mostra a colpo d'occhio dove finisce lo spazio su disco: scansiona una cartella o un
+intero volume e lo rappresenta come mappa a blocchi proporzionali (treemap) e come albero
+espandibile. Permette di liberare spazio in sicurezza (Cestino, pulizia di cache e residui di
+sviluppo, ricerca di file duplicati). Stile WinDirStat / DaisyDisk, app desktop nativa per macOS
+(primario), Windows e Linux, interamente in italiano.
 
 ---
 
 ## Utente target
 
-<!-- Essere specifici. "Tutti" non è un utente target accettabile.
-     Indicare almeno: fascia d'età approssimativa, contesto d'uso, livello di
-     alfabetizzazione digitale, frequenza d'uso prevista. -->
-
-- **Chi**: [tipologia di utente, es. studenti universitari, professionisti freelance]
-- **Contesto d'uso**: [dove e quando usa l'app, es. in mobilità, a casa, al lavoro]
-- **Obiettivo principale**: [cosa vuole ottenere con una singola sessione d'uso]
-- **Livello tecnico**: [principiante / intermedio / avanzato]
-- **Frequenza d'uso prevista**: [giornaliera / settimanale / occasionale]
+- **Chi**: l'autore del progetto (uso personale), utente avanzato di macOS che sviluppa software
+- **Contesto d'uso**: a casa o al lavoro, sul proprio computer, quando il disco si riempie o prima di
+  una pulizia periodica
+- **Obiettivo principale**: individuare in pochi secondi cartelle e file che occupano più spazio e
+  rimuoverli in modo sicuro e recuperabile
+- **Livello tecnico**: avanzato
+- **Frequenza d'uso prevista**: occasionale (qualche volta al mese)
 
 ---
 
 ## Problema affrontato
 
-<!-- Descrivere il bisogno concreto, non la soluzione.
-     Rispondere alla domanda: "Perché un utente userebbe questa app invece di
-     fare la stessa cosa in modo diverso?"
-     Includere il contesto attuale (come si risolve il problema oggi) e
-     perché quella soluzione è insufficiente. -->
-
-[Descrizione del problema reale dell'utente e del perché le soluzioni attuali sono inadeguate]
+Trovare cosa occupa spazio con Finder o `du` è lento e poco visivo: Finder non mostra le dimensioni
+delle cartelle in modo aggregato, `du` richiede di leggere output testuale. Gli strumenti esistenti
+(DaisyDisk, WinDirStat) sono a pagamento, non disponibili su tutte le piattaforme o non offrono
+insieme pulizia degli artefatti di sviluppo (`node_modules`, `target/`, DerivedData) e ricerca di
+duplicati affidabile. Serve uno strumento unico, veloce, con dimensioni reali su disco (non nominali)
+e protezioni contro cancellazioni pericolose.
 
 ---
 
 ## Obiettivi del progetto
 
-<!-- Gli obiettivi devono essere misurabili o almeno verificabili.
-     Distinguere tra obiettivi del prodotto (cosa deve fare l'app)
-     e obiettivi didattici/tecnici (cosa si vuole imparare o dimostrare). -->
-
 ### Obiettivi di prodotto
 
-- **O1**: [Obiettivo verificabile — descrivere il risultato, non il mezzo]
-- **O2**: [...]
-- **O3**: [...]
+- **O1**: scansionare una cartella da milioni di file mantenendo la UI fluida e un totale coerente con
+  `du -sk` (blocchi reali, hard link contati una sola volta)
+- **O2**: rendere immediatamente leggibile la distribuzione dello spazio (treemap, albero, split) con
+  navigazione fluida tra cartelle
+- **O3**: liberare spazio in modo sicuro: Cestino recuperabile, eliminazione definitiva con conferma
+  forte, impossibilità di cancellare percorsi di sistema
+- **O4**: recuperare spazio da cache, artefatti di sviluppo e file duplicati senza falsi positivi
+- **O5**: funzionare su macOS, Windows e Linux con un'unica base di codice
 
-### Obiettivi tecnici o didattici (se applicabile)
+### Obiettivi tecnici o didattici
 
-- **OT1**: [es. applicare il pattern di separazione tra logica e presentazione]
-- **OT2**: [...]
+- **OT1**: applicare concorrenza sicura in Rust (thread worker, stato condiviso, UI mai bloccata)
+- **OT2**: tenere la logica (scanner, albero, duplicati, protezioni) separata dalla UI e testabile
+  in isolamento
 
 ---
 
 ## Funzionalità obbligatorie
 
-<!-- Per ogni funzionalità indicare:
-     - cosa fa (dal punto di vista dell'utente, non dell'implementazione)
-     - perché è obbligatoria (collega a un obiettivo)
-     - input e output attesi in modo sintetico
-     Non usare termini tecnici in questa sezione. -->
-
 | ID  | Funzionalità | Collegata a | Input richiesto | Output atteso |
 |-----|-------------|-------------|-----------------|---------------|
-| F1  | [Ricerca contenuti] | O1 | [testo inserito dall'utente] | [lista risultati] |
-| F2  | [Visualizzazione risultati] | O1 | [selezione dalla lista] | [schermata dettaglio] |
-| F3  | [Salvataggio locale] | O2 | [azione dell'utente] | [dato persistito] |
-| F4  | [Gestione stati UI] | OT1 | [operazione asincrona] | [feedback visivo] |
+| F1  | Scansione cartella/volume, annullabile | O1 | cartella scelta (campo, Sfoglia, trascinamento, "Scansiona tutto") | totale occupato, file/s, durata, elenco cartelle illeggibili |
+| F2  | Treemap interattiva | O2 | cartella scansionata | blocchi proporzionali (max 50 + "altri"), selezione con nome/dimensione/% |
+| F3  | Navigazione | O2 | doppio click, Indietro/Avanti/Su, breadcrumb | vista sulla cartella scelta |
+| F4  | Eliminazione sicura | O3 | blocco/file selezionato, scelta Cestino o definitiva | elemento rimosso, albero aggiornato senza riscansione |
+| F5  | Filtri e classifiche | O2 | testo, soglia minima (MB, log), filtro età | Top 10 cartelle, Top 20 file, file inutilizzati |
+| F6  | Vista Albero e Split | O2 | cambio modalità | albero espandibile con barre proporzionali, affiancabile alla treemap |
+| F7  | Barra disco, volumi, privilegi | O1, O5 | selezione volume, riavvio come admin | capienza usato/libero, stato Admin, guida accesso completo al disco |
+| F8  | Sincronizzazione live | O3 | modifiche del filesystem esterne | albero aggiornato in modo incrementale |
+| F9  | Junk Cleaner | O4 | avvio ricerca, selezione voci | elenco con dimensioni, totale recuperabile, spostamento nel Cestino |
+| F10 | Duplicate Finder | O4 | cartella, dimensione minima, opzione file nascosti | gruppi di duplicati verificati, spazio recuperabile, eliminazione sicura |
+| F11 | Esportazione report | O2 | azione "Esporta" | file CSV o JSON con il contenuto della scansione |
+| F12 | Cache dell'ultima scansione | O1 | avvio dell'app | ultima scansione ricaricata senza riscansionare |
+| F13 | Confronto tra due scansioni | O2 | due scansioni (cache o corrente) | cartelle cresciute/diminuite/nuove/rimosse con delta |
 
 ---
 
 ## Funzionalità opzionali
 
-<!-- Da implementare solo se le funzionalità obbligatorie sono complete e stabili.
-     Indicare la priorità (alta/media/bassa) e i prerequisiti. -->
-
-| ID   | Funzionalità | Priorità | Prerequisito |
-|------|-------------|---------|--------------|
-| FO1  | [Filtri avanzati] | Media | F1 completata |
-| FO2  | [Cronologia ricerche] | Bassa | F1 completata |
-| FO3  | [Modalità offline / cache] | Alta | F3 completata |
-| FO4  | [Condivisione contenuti] | Bassa | F2 completata |
-| FO5  | [Personalizzazione visiva] | Bassa | nessuno |
+Nessuna. Tutte le funzionalità sono incluse nell'MVP (decisione dell'autore).
 
 ---
 
 ## Requisiti non funzionali
 
-<!-- Questi requisiti non descrivono cosa fa l'app ma come si comporta.
-     Devono essere verificabili. Evitare affermazioni vaghe come "deve essere veloce". -->
-
 ### Prestazioni
 
-- Il tempo di risposta dell'interfaccia a qualsiasi azione dell'utente deve essere
-  inferiore a 100ms (escluso il caricamento dati remoti).
-- Le operazioni di rete non devono mai bloccare il thread principale.
-- Il caricamento iniziale dell'app deve avvenire entro 3 secondi su hardware target.
+- L'interfaccia resta a 60 FPS durante scansione, ricerca duplicati, junk ed eliminazione: nessuna
+  operazione su disco gira sul thread UI.
+- La UI non tiene mai un lock durante il disegno: copia i dati in strutture locali e rilascia subito.
+- "Ferma scansione" interrompe il lavoro entro 1 secondo.
+- La scansione sfrutta tutti i core disponibili; il percorso comune (file con un solo link) non usa lock.
+- Avvio dell'app entro 3 secondi.
 
 ### Affidabilità
 
-- Qualsiasi errore (rete, parsing, persistenza) deve essere intercettato
-  e comunicato all'utente in linguaggio comprensibile.
-- Nessun crash silenzioso: ogni eccezione non gestita deve essere tracciata.
-- In caso di errore, i dati già caricati devono rimanere visibili se disponibili.
+- Ogni errore (permesso negato, I/O, panic in un thread worker) è intercettato, registrato e mostrato
+  in linguaggio comprensibile; nessun crash della UI per un panic di un worker.
+- I dati già scansionati restano visibili in caso di errore successivo.
+- Le cartelle illeggibili non interrompono la scansione: sono elencate come saltate.
 
 ### Usabilità
 
-- L'interfaccia deve essere utilizzabile con una sola mano (se app mobile).
-- I testi devono essere leggibili senza zoom su dispositivi di dimensione target.
-- Ogni azione dell'utente deve produrre un feedback visivo immediato.
-- Gli errori devono essere accompagnati da un'azione correttiva suggerita.
+- Interfaccia interamente in italiano; nessuna stringa fuori dal modulo `strings`.
+- Ogni azione produce feedback immediato; azioni distruttive sempre precedute da conferma esplicita.
+- Gli errori indicano un'azione correttiva (es. concedere Accesso completo al disco).
 
 ### Manutenibilità
 
-- Il codice deve essere leggibile e comprensibile da chi lo ha scritto dopo 30 giorni.
-- Ogni componente deve avere responsabilità unica e delimitata.
-- Nessun blocco di logica deve essere duplicato in più punti.
+- Componenti piccoli a responsabilità unica; nessuna logica di business nelle funzioni di disegno UI.
+- Nessun codice morto; `cargo clippy -- -D warnings` pulito.
+- Nessuna duplicazione di logica (es. dimensioni, formattazione, protezioni in un solo punto).
 
 ### Sicurezza
 
-- Nessuna credenziale (chiavi API, password) deve essere inclusa nel codice sorgente.
-- Tutti gli input dell'utente devono essere validati prima dell'uso.
-- I dati locali sensibili devono essere protetti con le API di sistema appropriate.
+- Nessuna credenziale nel codice.
+- Mai eliminare `/`, figli diretti di `/` e `/Users`, cartelle di sistema, la Home o i suoi antenati
+  (equivalenti su Windows e Linux); il controllo è rivalutato nel thread di eliminazione.
+- L'eliminazione definitiva non segue symlink e non esce dall'albero scansionato.
+- Nei duplicati almeno una copia per gruppo resta sempre non selezionata.
+- Nessun processo esterno dove esiste un'API nativa.
 
 ### Compatibilità
 
-- [Specificare le versioni del sistema operativo target]
-- [Specificare le dimensioni schermo target]
-- [Specificare eventuali dipendenze hardware: fotocamera, GPS, ecc.]
+- macOS (primario, versione corrente e precedente), Windows 10/11, Linux (distribuzioni desktop
+  con X11/Wayland).
+- Finestra 1100×720, minimo 700×450.
+- Nessuna dipendenza hardware speciale; rendering GPU tramite egui.
 
 ---
 
 ## Schermate principali
 
-<!-- Elencare ogni schermata prevista. Per ciascuna indicare:
-     scopo, dati mostrati, azioni disponibili.
-     Non descrivere l'aspetto visivo in questa sezione.
-     Se la schermata non è ancora definita, segnarlo esplicitamente. -->
-
 | Schermata | Scopo | Dati mostrati | Azioni possibili |
 |-----------|-------|---------------|-----------------|
-| [Home] | [pagina di ingresso] | [contenuti iniziali] | [navigare, cercare] |
-| [Ricerca] | [trovare contenuti] | [lista risultati, contatore] | [filtrare, selezionare] |
-| [Dettaglio] | [informazioni complete] | [dati estesi dell'elemento] | [salvare, condividere] |
-| [Preferiti] | [contenuti salvati] | [lista elementi salvati] | [rimuovere, aprire] |
-| [Impostazioni] | [configurazione] | [preferenze attuali] | [modificare, ripristinare] |
+| Finestra principale | scansione e analisi | barra superiore (percorso, volume, disco, privilegi), barra di navigazione, riga di stato, vista centrale, pannello laterale | scansionare, fermare, cambiare modalità, navigare |
+| Vista Treemap | mappa a blocchi | blocchi per cartella/file, "file", "altri" | selezionare, entrare (doppio click), menu contestuale |
+| Vista Albero | gerarchia | nodi espandibili con barre proporzionali | espandere, selezionare, menu contestuale |
+| Vista Split | confronto visivo | treemap + albero | come sopra |
+| Pannello laterale | filtri e classifiche | ricerca, soglia, filtro età, Top 10, Top 20, cartelle saltate | filtrare, applicare/resettare, aprire nel Finder |
+| Dialog eliminazione | conferma | elementi, dimensione totale, tipo (Cestino/definitiva) | confermare, annullare |
+| Dialog Junk Cleaner | pulizia | voci con categoria, dimensione, totale recuperabile | selezionare, pulire |
+| Dialog Duplicate Finder | duplicati | gruppi, file, spazio recuperabile, avanzamento | selezionare copie, regola "tieni…", eliminare, annullare |
+| Dialog confronto scansioni | differenze | cartelle con delta di dimensione | scegliere le due scansioni, esportare |
+| Guida accesso completo al disco | permessi | istruzioni TCC | aprire le Impostazioni di Sistema |
 
 ---
 
 ## Flussi di navigazione
 
-<!-- Descrivere esplicitamente come l'utente si muove tra le schermate.
-     Indicare: punto di ingresso principale, percorsi critici, come si torna indietro.
-     Un flusso di navigazione ambiguo è fonte di bug e UX scadente. -->
-
 ### Struttura principale
 
-[Descrivere se la navigazione è a tab, a menu laterale, gerarchica o mista]
+Finestra singola con modalità di vista (Treemap / Albero / Split), barra di navigazione stile browser
+e dialog modali per eliminazione, Junk Cleaner, Duplicate Finder e confronto.
 
 ### Percorso principale (happy path)
 
-[Schermata A] → [azione utente] → [Schermata B] → [azione utente] → [risultato]
+Avvio → scelta cartella (Sfoglia, trascinamento o percorso) → scansione con avanzamento live →
+treemap → doppio click su un blocco → entra nella cartella → selezione di un file → "Sposta nel
+Cestino" → conferma → albero aggiornato.
 
-### Navigazione verso schermate di dettaglio
+### Navigazione verso la vista di dettaglio
 
-[Descrivere come vengono passati i dati tra schermate, es. identificativo,
-oggetto completo, parametri di query]
+Il doppio click su un blocco o su un nodo dell'albero entra nella cartella; il percorso corrente è
+l'unico stato di navigazione, condiviso tra treemap, albero e breadcrumb.
 
-### Gestione del tasto/gesto "indietro"
+### Gestione di "indietro"
 
-[Descrivere il comportamento atteso in ogni punto della navigazione]
+Indietro/Avanti usano due pile di cronologia (`back_stack`, `fwd_stack`); "Su" va alla cartella padre;
+un nuovo ingresso in una cartella svuota la pila Avanti. Escape chiude i dialog.
 
 ---
 
 ## Integrazioni esterne
 
-<!-- Elencare ogni dipendenza da sistemi esterni (API, servizi, SDK).
-     Per ciascuna indicare il livello di criticità: se indisponibile, l'app
-     funziona parzialmente o non funziona affatto? -->
+Nessuna API di rete o servizio remoto. Il progetto usa solo API di sistema operativo:
 
 | Integrazione | Scopo | Criticità | Alternativa se non disponibile |
 |-------------|-------|-----------|-------------------------------|
-| [Nome API] | [cosa fornisce] | Alta / Media / Bassa | [mock locale / funzione degradata] |
+| statvfs / GetDiskFreeSpaceExW | capienza del volume | Media | barra disco nascosta con messaggio |
+| FSEvents / ReadDirectoryChangesW / inotify (via libreria) | sincronizzazione live | Bassa | polling ogni 2 s |
+| Cestino di sistema | eliminazione recuperabile | Alta | eliminazione bloccata con messaggio |
+| Finder / Esplora File / gestore file Linux | "Apri nel Finder" | Bassa | voce disabilitata |
 
 ---
 
 ## Dati locali
 
-<!-- Elencare ogni tipo di dato che l'app salva localmente.
-     Per ciascuno indicare: cosa è, perché viene salvato, per quanto tempo
-     e cosa succede se viene perso. -->
-
 | Dato | Scopo | Durata prevista | Impatto se perso |
 |------|-------|----------------|-----------------|
-| [Preferiti] | [accesso rapido] | [permanente] | [l'utente li perde, recuperabili] |
-| [Impostazioni] | [personalizzazione] | [permanente] | [ripristino valori default] |
-| [Cache dati] | [uso offline] | [limitata, es. 24h] | [necessaria riconnessione] |
-| [Cronologia] | [accesso recente] | [limitata, es. 30 elementi] | [nessun impatto critico] |
+| Cache dell'ultima scansione | riapertura immediata, base per il confronto | fino a nuova scansione | nessuno: si riscansiona |
+| Report esportati (CSV/JSON) | consultazione esterna | scelta dell'utente | nessuno |
 
 ---
 
 ## Permessi richiesti
 
-<!-- Elencare solo i permessi strettamente necessari.
-     Per ciascuno indicare il motivo specifico e cosa succede se negato.
-     Un permesso senza motivazione chiara è un permesso da rimuovere. -->
-
 | Permesso | Motivazione | Comportamento se negato |
 |---------|-------------|------------------------|
-| [Accesso rete] | [chiamate API] | [app non funzionante senza connessione] |
-| [Fotocamera] | [solo se usata] | [funzione X non disponibile] |
-| [Posizione] | [solo se usata] | [funzione Y disabilitata] |
+| Accesso completo al disco (macOS, TCC) | leggere cartelle protette (Library, Mail…) | cartelle elencate come saltate; guida per concederlo |
+| Elevazione amministratore (UAC / prompt) | leggere cartelle di altri utenti o di sistema | scansione parziale, cartelle saltate segnalate |
 
 ---
 
 ## Vincoli di progetto
 
-<!-- Vincoli reali che influenzano le decisioni tecniche e di scope.
-     Un vincolo non dichiarato diventa un rischio nascosto. -->
-
-- **Tempo disponibile**: [X settimane / ore]
-- **Complessità massima**: [descrivere i limiti accettati, es. no backend custom, no autenticazione utente]
-- **Risorse esterne**: [budget API, licenze, account di test]
-- **Limitazioni del team**: [numero di sviluppatori, competenze disponibili]
-- **Limitazioni tecniche**: [es. no accesso a certi servizi, politiche aziendali]
+- **Tempo disponibile**: nessuna scadenza
+- **Complessità massima**: nessun backend, nessun account, nessuna rete; runtime nativo senza web
+- **Risorse esterne**: nessuna (solo crate open source approvati)
+- **Limitazioni del team**: uno sviluppatore, progetto per uso personale
+- **Limitazioni tecniche**: i cloni APFS (copy-on-write) non sono rilevabili con `stat`: non vengono
+  deduplicati e la limitazione è dichiarata in UI e nella documentazione
 
 ---
 
 ## Criteri di accettazione
 
-<!-- Per ogni funzionalità obbligatoria definire un test in forma BDD (Dato/Quando/Allora).
-     I criteri di accettazione sono la definizione formale del "fatto".
-     Senza criteri espliciti non è possibile verificare il completamento. -->
+### F1 — Scansione
 
-### F1 — [Nome funzionalità]
+- **Dato** che esiste una cartella con milioni di file
+- **Quando** avvio la scansione
+- **Allora** la UI resta fluida, il totale coincide con `du -sk` (blocchi reali), un file con più hard
+  link è contato una sola volta e "Ferma" risponde entro 1 secondo
 
-- **Dato** che [stato iniziale del sistema]
-- **Quando** [azione specifica dell'utente]
-- **Allora** [risultato verificabile e preciso]
+### F2 — Treemap
 
-### F2 — [Nome funzionalità]
+- **Dato** che una scansione è completata
+- **Quando** osservo la treemap
+- **Allora** vedo al massimo 50 blocchi più "altri", la somma delle aree coincide con l'area disponibile,
+  nessun blocco si sovrappone; il click seleziona e mostra nome, dimensione, % del padre
 
-- **Dato** che [...]
-- **Quando** [...]
-- **Allora** [...]
+### F3 — Navigazione
 
-*(Ripetere per ogni funzionalità obbligatoria)*
+- **Dato** che sono in una cartella scansionata
+- **Quando** faccio doppio click su un blocco, poi Indietro, Avanti, Su o un elemento del breadcrumb
+- **Allora** la vista segue la cronologia attesa; i blocchi "file" e "altri" non sono navigabili
+
+### F4 — Eliminazione sicura
+
+- **Dato** che seleziono un elemento
+- **Quando** scelgo "Sposta nel Cestino" e confermo
+- **Allora** l'elemento è recuperabile dal Finder e l'albero si aggiorna senza riscansione;
+  per `/`, `/System`, Home o cartelle di primo livello l'azione è rifiutata, anche nel thread di eliminazione
+
+### F5 — Filtri e classifiche
+
+- **Dato** che ho una scansione
+- **Quando** scrivo nella ricerca, imposto una soglia o il filtro "> 1 Anno fa"
+- **Allora** viste, Top 10 e "File inutilizzati" si aggiornano coerentemente; Resetta ripristina tutto
+
+### F6 — Albero e Split
+
+- **Dato** che ho una scansione
+- **Quando** cambio modalità
+- **Allora** l'albero mostra nodi espandibili ordinati per dimensione con barre proporzionali e Split mostra
+  entrambe le viste sincronizzate sulla stessa cartella
+
+### F7 — Barra disco, volumi, privilegi
+
+- **Dato** che l'app è avviata
+- **Quando** scelgo un volume dal menu
+- **Allora** vedo nome, usato e libero; il badge indica se l'app è Admin e la guida apre le Impostazioni di Sistema
+
+### F8 — Sincronizzazione live
+
+- **Dato** che la scansione è finita
+- **Quando** un file della cartella viene creato o eliminato da un altro programma
+- **Allora** entro circa 1 secondo l'albero aggiorna solo il ramo toccato; durante una scansione il watcher è spento
+
+### F9 — Junk Cleaner
+
+- **Dato** che avvio il Junk Cleaner
+- **Quando** seleziono voci e premo "Pulisci selezionati"
+- **Allora** vengono spostate nel Cestino e il totale recuperato è mostrato; la UI non si blocca
+
+### F10 — Duplicate Finder
+
+- **Dato** che due file hanno stessa dimensione e contenuto diverso
+- **Quando** eseguo la ricerca
+- **Allora** non risultano duplicati; i hard link allo stesso inode non risultano duplicati;
+  in ogni gruppo il pulsante elimina è disabilitato se tutte le copie sono selezionate
+
+### F11 — Esportazione
+
+- **Dato** che ho una scansione
+- **Quando** scelgo Esporta CSV o JSON
+- **Allora** il file contiene percorso, dimensione, tipo e data per ogni elemento mostrato
+
+### F12 — Cache
+
+- **Dato** che ho completato una scansione e chiuso l'app
+- **Quando** riapro l'app
+- **Allora** l'ultima scansione è disponibile senza riscansionare, con data di creazione visibile
+
+### F13 — Confronto
+
+- **Dato** che ho due scansioni della stessa radice
+- **Quando** le confronto
+- **Allora** vedo cartelle nuove, rimosse, cresciute e diminuite con il delta in byte
 
 ---
 
 ## Casi limite da gestire obbligatoriamente
 
-<!-- Questi scenari devono essere testati esplicitamente, non ignorati.
-     Se un caso limite non viene gestito, deve essere documentato come
-     comportamento noto e accettato, non come omissione. -->
-
 ### Input
 
-- [ ] Campo di ricerca vuoto o con soli spazi
-- [ ] Input con caratteri speciali o molto lungo (>500 caratteri)
-- [ ] Stessa operazione eseguita più volte rapidamente (double-tap, doppio invio)
+- [ ] Percorso vuoto, inesistente o con `~`
+- [ ] Percorso che è un file e non una cartella
+- [ ] Avvio ripetuto rapido della scansione (doppio click su Start)
 
-### Rete
+### Filesystem
 
-- [ ] Nessuna connessione al momento della richiesta
-- [ ] Connessione presente ma molto lenta (timeout)
-- [ ] Risposta API con codice di errore HTTP (4xx, 5xx)
-- [ ] Risposta API con JSON malformato o struttura inattesa
-- [ ] Perdita di connessione durante una richiesta in corso
+- [ ] Cartelle senza permesso di lettura
+- [ ] Symlink ciclici o verso l'esterno (mai seguiti)
+- [ ] Hard link multipli, file sparse
+- [ ] File eliminato durante la scansione
+- [ ] Volume scollegato durante la scansione
+- [ ] Nomi con caratteri speciali o Unicode, percorsi molto lunghi
+- [ ] Cartella vuota (stato empty)
 
 ### Dati locali
 
-- [ ] Storage locale pieno
-- [ ] Tentativo di salvare un elemento già presente
-- [ ] Tentativo di eliminare un elemento non esistente
-- [ ] Corruzione del database locale (primo avvio dopo aggiornamento)
+- [ ] Cache corrotta o di versione diversa: ignorata con messaggio, nessun crash
+- [ ] Disco pieno durante esportazione o salvataggio cache
 
 ### Stato dell'app
 
-- [ ] Ritorno in foreground dopo lunga inattività
-- [ ] Interruzione da chiamata o notifica di sistema durante un'operazione
-- [ ] Rotazione schermo durante un caricamento in corso
+- [ ] Eliminazione di un elemento già sparito
+- [ ] Chiusura dell'app con scansione o ricerca duplicati in corso
+- [ ] Panic in un thread worker: errore in `status`, UI viva
 
 ---
 
 ## Rischi principali
 
-<!-- Identificare i rischi prima di iniziare, non durante lo sviluppo.
-     Per ciascuno indicare probabilità, impatto e strategia di mitigazione. -->
-
 | ID  | Rischio | Prob. | Impatto | Mitigazione |
 |-----|---------|-------|---------|-------------|
-| R1  | [API non disponibile durante lo sviluppo] | Media | Alto | [Preparare dati mock locali] |
-| R2  | [Rate limit troppo restrittivo per i test] | Alta | Medio | [Implementare cache, limitare chiamate] |
-| R3  | [Struttura JSON diversa dalla documentazione] | Media | Alto | [Validare con strumenti prima dell'integrazione] |
-| R4  | [Scope creep: aggiunta di funzionalità non pianificate] | Alta | Alto | [Bloccare le modifiche allo scope dopo la specifica] |
-| R5  | [Tempi insufficienti per rifinitura] | Alta | Medio | [Definire MVP minimo non negoziabile] |
+| R1  | Cancellazione di dati importanti | Bassa | Alto | protezioni doppie, Cestino predefinito, conferma esplicita |
+| R2  | Falsi positivi nei duplicati | Media | Alto | hash completo BLAKE3 + dedup per inode + vincolo "almeno una copia" |
+| R3  | Dimensioni diverse da `du` | Media | Medio | blocchi reali, hard link, test con tempdir |
+| R4  | Prestazioni su milioni di file | Media | Alto | walker parallelo, solo `d_type`, batch, nessun lock nel disegno |
+| R5  | Differenze di piattaforma (Windows/Linux) | Alta | Medio | `cfg` isolati in `system/`, CI su tre sistemi |
+| R6  | Scope creep | Alta | Medio | MVP definito qui, nessuna aggiunta fuori dalle iterazioni |
+| R7  | Cloni APFS non rilevabili | Certa | Basso | limitazione documentata, nessuna promessa di deduplicazione |
 
 ---
 
 ## Versione MVP
 
-<!-- Descrivere con precisione il sottoinsieme minimo che costituisce
-     una consegna accettabile. Il MVP non è "l'app incompleta",
-     è l'app completa con scope ridotto.
-     Deve essere funzionante, stabile e senza stati non gestiti. -->
-
 L'applicazione è considerata consegnabile quando:
 
-1. [Funzionalità F1] funziona correttamente su hardware target
-2. [Funzionalità F2] funziona correttamente su hardware target
-3. [Funzionalità F3] funziona correttamente su hardware target
-4. Tutti i casi limite delle funzionalità MVP sono gestiti
-5. Nessun crash riproducibile è presente
-6. La documentazione minima è aggiornata
+1. F1–F13 funzionano correttamente su macOS, Windows e Linux
+2. I criteri di accettazione F1–F13 sono tutti verificati
+3. Tutti i casi limite sono gestiti
+4. `cargo build --release`, `cargo clippy -- -D warnings` e `cargo test` passano su CI (macOS, Windows, Linux)
+5. `cargo bundle --release` produce `DirTreeView.app` con icona
+6. Nessun crash riproducibile
+7. README in italiano e documentazione aggiornati
 
-Le funzionalità opzionali [FO1, FO2, ...] possono essere assenti nel MVP.
+Non esistono funzionalità opzionali: tutto ciò che è elencato fa parte del MVP.

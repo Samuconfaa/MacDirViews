@@ -109,14 +109,15 @@ Da quel momento il file sarà pulito e il check non verrà mai più eseguito.
      Descrivere cosa fa l'app e l'obiettivo principale di sviluppo.
      Non descrivere la tecnologia qui: quella va in "Scelte tecniche". -->
 
-[Descrivere in 2-3 righe cosa fa l'applicazione e il suo obiettivo principale.
-Indicare se si tratta di un progetto didattico, di produzione, di prototipo, ecc.]
+DirTreeView è un visualizzatore di spazio disco con utility di pulizia (stile WinDirStat / DaisyDisk):
+treemap e albero delle cartelle, eliminazione sicura, Junk Cleaner e Duplicate Finder. App desktop
+nativa in Rust (macOS primario, Windows e Linux), interamente in italiano. Software per uso personale
+dell'autore, di qualità produzione (nessuna scadenza).
 
 **Documentazione di riferimento**:
 - Specifica completa: `docs/spec.md`
 - Piano di lavoro e iterazioni: `docs/plan.md`
 - Architettura e pattern: `docs/architecture.md`
-- Note sulle API esterne: `docs/api-notes.md`
 - Log delle iterazioni: `docs/iterations/` — il file `docs/iterations/README.md` contiene il template da seguire per ogni nuova iterazione
 - **Workflow iterazioni: `docs/iteration-workflow.md` — da seguire obbligatoriamente ogni volta che l'utente richiede una nuova iterazione**
 - Prompt disponibili e azioni che attivano: `docs/prompt-guide.md`
@@ -129,15 +130,17 @@ Indicare se si tratta di un progetto didattico, di produzione, di prototipo, ecc
      Non includere tecnologie "possibili": solo quelle effettivamente adottate.
      Ogni voce non ovvia deve avere una motivazione. -->
 
-- **Linguaggio**: [es. Kotlin / Swift / Dart / TypeScript / C#]
-- **Framework / piattaforma**: [es. React Native / Flutter / .NET MAUI / Jetpack Compose]
-- **Pattern architetturale**: [es. MVVM / Clean Architecture / MVC]
-- **Navigazione**: [es. Stack-based / Tab-based / Declarative Shell]
-- **Persistenza locale**: [es. SQLite / Room / CoreData / Preferences]
-- **Comunicazione remota**: [es. HTTP client asincrono / GraphQL client]
-- **Parsing dati**: [es. libreria built-in / libreria specifica]
-- **Gestione dello stato / MVVM toolkit**: [es. built-in / libreria specifica]
-- **Iniezione delle dipendenze**: [es. built-in / libreria specifica / manuale]
+- **Linguaggio**: Rust (edition 2021), binario `dirtreeview`
+- **Framework / piattaforma**: eframe/egui 0.29 (UI immediate-mode, GPU); macOS, Windows, Linux
+- **Pattern architetturale**: controller di stato (`DirTreeViewApp`) + servizi (`scanner`, `system`) + UI egui, vedi `docs/architecture.md`
+- **Navigazione**: finestra singola, viste Treemap / Albero / Split, barra Indietro/Avanti/Su + breadcrumb
+- **Persistenza locale**: file di cache versionato dell'ultima scansione; export CSV/JSON
+- **Comunicazione remota**: nessuna
+- **Parsing dati**: nessuno (formato di cache da decidere in it-11)
+- **Gestione dello stato**: `parking_lot::Mutex`, `Arc`, atomici; UI mai bloccata, nessun lock durante il disegno
+- **Iniezione delle dipendenze**: manuale (argomenti espliciti)
+- **Lingua**: codice, commenti, documentazione, UI e descrizioni dei commit in italiano (tipi dei commit in inglese)
+- **Dipendenze approvate**: elenco e motivazioni in `docs/plan.md`; ogni altra richiede approvazione
 
 ---
 
@@ -175,6 +178,10 @@ src/
 ├── shared/       ← codice condiviso tra più servizi (modelli, utilità, tipi)
 └── [altro]/      ← qualsiasi altro servizio specifico del progetto
 ```
+
+Eccezione per questo progetto: è un singolo crate Rust, con `Cargo.toml` alla radice e il codice
+direttamente in `src/` (moduli `app`, `scanner`, `system`, `utils`); non esistono servizi separati.
+Test di integrazione in `tests/`.
 
 Regole:
 - Creare solo le cartelle effettivamente necessarie per il progetto in corso.
@@ -354,7 +361,6 @@ Dopo ogni iterazione significativa, aggiornare **obbligatoriamente**:
 
 - `docs/iterations/it-XX.md` — sempre, per ogni iterazione (copiare la struttura da `docs/iterations/README.md`)
 - `docs/test-matrix.md` — se sono stati aggiunti o modificati test
-- `docs/api-notes.md` — se è stata integrata o modificata una API esterna
 - `docs/architecture.md` — se è stata presa una decisione architetturale rilevante
 - `docs/spec.md` — solo se lo scope è cambiato (con motivazione esplicita)
 - `docs/plan.md` — se il piano delle iterazioni è stato revisionato

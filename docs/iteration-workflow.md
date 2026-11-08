@@ -166,7 +166,6 @@ Aggiornare gli altri file di documentazione coinvolti:
 - `docs/test-matrix.md` — aggiungere i nuovi casi di test alla sezione della funzionalità e aggiornare lo storico degli esiti
 - `docs/changelog.md` — aggiungere le modifiche rilevanti nella sezione [Non rilasciato]
 - `docs/architecture.md` — se è stata presa una decisione architetturale rilevante
-- `docs/api-notes.md` — se è stata integrata o modificata una API esterna
 - `docs/spec.md` — solo se lo scope è cambiato (con motivazione esplicita)
 - `docs/plan.md` — se il piano delle iterazioni successive è stato rivisto
 
