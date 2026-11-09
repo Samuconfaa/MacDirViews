@@ -40,7 +40,8 @@ impl eframe::App for MacDirViewsApp {
         self.collect_sync_report();
         self.collect_disk_result();
         self.collect_delete_result();
-        if self.is_deleting() {
+        self.collect_junk_results();
+        if self.is_deleting() || self.junk.is_busy() {
             ctx.request_repaint_after(REPAINT_INTERVAL);
         }
 
@@ -58,10 +59,12 @@ impl eframe::App for MacDirViewsApp {
         egui::CentralPanel::default().show(ctx, |ui| ui::central::show(ui, self));
         ui::delete_dialog::show(ctx, self);
         ui::fda_guide::show(ctx, self);
+        ui::junk_dialog::show(ctx, self);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
         self.stop_live_sync();
+        self.junk.cancel_flag.store(true, std::sync::atomic::Ordering::Release);
         self.cancel_flag.store(true, std::sync::atomic::Ordering::Release);
     }
 }

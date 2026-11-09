@@ -82,6 +82,9 @@ fn disk_row(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
             ui.label(egui::RichText::new(strings::BADGE_ADMIN).strong().color(egui::Color32::LIGHT_GREEN))
                 .on_hover_text(strings::BADGE_ADMIN_HINT);
         }
+        if ui.add_enabled(app.can_open_junk(), egui::Button::new(strings::BTN_JUNK)).clicked() {
+            app.open_junk_cleaner();
+        }
         if cfg!(target_os = "macos") && ui.button(strings::BTN_FDA_GUIDE).clicked() {
             app.show_fda_guide = true;
         }

@@ -14,6 +14,7 @@ use crate::scanner::tree::{NO_PARENT, ROOT_ID};
 use crate::scanner::walker;
 use crate::strings;
 use crate::system::deletion::{delete_path, DeleteMode, DeleteOutcome};
+use crate::system::protection::home_dir;
 use crate::system::{finder, protection};
 use crate::utils::format::fmt_size;
 
@@ -46,11 +47,6 @@ fn breadcrumb_name(name: &str, id: u32) -> String {
     std::path::Path::new(name)
         .file_name()
         .map_or_else(|| name.to_string(), |last| last.to_string_lossy().into_owned())
-}
-
-fn home_dir() -> Option<PathBuf> {
-    let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
-    std::env::var_os(variable).map(PathBuf::from)
 }
 
 /// Durante la scansione, con filtri attivi, l'analisi si ricalcola al massimo con questo intervallo.
