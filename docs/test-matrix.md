@@ -205,6 +205,26 @@ Provato sull'app reale scansionando un volume di prova (immagine disco temporane
 
 ---
 
+## Area: F11 — Supporto Windows (it-10)
+
+Nessuna macchina Windows disponibile: tutti i casi sono 🔄 fino a CI/VM (it-12). Verificati solo
+compilazione e clippy sul target `x86_64-pc-windows-msvc` e le regressioni su macOS.
+
+| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
+|----|-------------|---------------|-------|------------------|-------|------|
+| TC-F11-01 | Compilazione Windows | target msvc installato | `cargo check` e `clippy --all-targets --target x86_64-pc-windows-msvc` | nessun errore né warning | ✅ | con `CARGO_FEATURE_PURE=1` (manca `ml64.exe` per l'asm di blake3 da macOS) |
+| TC-F11-02 | Capienza disco | Windows | avvio app | barra usato/libero di `C:` | 🔄 | non eseguibile su macOS |
+| TC-F11-03 | Elenco unità | Windows con più unità | menu Volumi | `C:`, `D:`… con etichetta | 🔄 | idem |
+| TC-F11-04 | Cartelle di sistema escluse | Windows | scansione di `C:\` | `$Recycle.Bin` e `System Volume Information` saltate | 🔄 | test `cfg(windows)` scritti, non eseguiti |
+| TC-F11-05 | Protezioni | Windows | elimina `C:\Windows\...`, Home | rifiutato | 🔄 | test `cfg(windows)` scritti, non eseguiti |
+| TC-F11-06 | Junction non attraversate | Windows | scansione di una Home | nessun ciclo `Application Data` | 🔄 | si affida a `FileType::is_dir` di std (junction = link) |
+| TC-F11-07 | Hard link nei duplicati | Windows | due nomi dello stesso file | non formano un gruppo | 🔄 | `GetFileInformationByHandle` |
+| TC-F11-08 | Junk Cleaner | Windows | "Junk Cleaner…" | Temp, cache npm/pip/cargo/gradle, artefatti | 🔄 | |
+| TC-F11-09 | Badge Admin e riavvio UAC | Windows | "Riavvia come amministratore" | prompt UAC, app riaperta con badge Admin; annullando l'app resta aperta | 🔄 | |
+| TC-F11-10 | Data locale | Windows | dialog Duplicati | ora locale | 🔄 | |
+
+---
+
 ## Test di regressione
 
 <!-- Questo elenco cresce ad ogni iterazione.
@@ -231,3 +251,4 @@ Provato sull'app reale scansionando un volume di prova (immagine disco temporane
 | it-07 | 7 (F8) + REG | 4 | 0 | 3 | 🔄: cartella in vista eliminata, fallback a polling, eliminazione dell'app con watcher attivo |
 | it-08 | 10 (F9) + REG | 8 | 0 | 2 | 🔄: ferma ricerca, voce non spostabile; regressione su Recovery ✅ |
 | it-09 | 12 (F10) + REG | 10 | 0 | 2 | 🔄: ferma ricerca, file non leggibile; regressione: scansione, treemap e sync live ✅ |
+| it-10 | 10 (F11) + REG | 1 | 0 | 9 | 🔄: tutto il comportamento Windows (nessuna macchina); regressione macOS: avvio, capienza disco, Volumi, scansione, duplicati (nascosti esclusi) ✅ |
