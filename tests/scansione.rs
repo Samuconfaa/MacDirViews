@@ -209,3 +209,26 @@ fn i_file_portano_la_data_di_modifica() {
     let mtime = file.mtime.expect("data di modifica presente");
     assert!(now.abs_diff(mtime) < 120, "mtime = {mtime}, adesso = {now}");
 }
+
+#[test]
+fn lo_stop_interrompe_anche_una_cartella_enorme() {
+    let dir = TempDir::new("stop_cartella_enorme");
+    for i in 0..30_000 {
+        write_file(&dir.path().join(format!("f{i}.txt")), 1);
+    }
+    let cancel = AtomicBool::new(false);
+    let counter = AtomicU64::new(0);
+    let tree = Mutex::new(DirTree::new_root(String::new(), 0));
+    let summary = std::thread::scope(|scope| {
+        scope.spawn(|| {
+            while counter.load(Ordering::Relaxed) < 100 {
+                std::thread::yield_now();
+            }
+            cancel.store(true, Ordering::Release);
+        });
+        scan(dir.path(), &cancel, &counter, &tree)
+    })
+    .expect("la scansione parte");
+    assert!(summary.cancelled);
+    assert!(summary.file_count < 30_000, "letti {} file: lo stop non ha interrotto la cartella", summary.file_count);
+}

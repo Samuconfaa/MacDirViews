@@ -17,6 +17,9 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
      Quando si fa un rilascio, questa sezione diventa la nuova versione
      e viene creata una nuova sezione [Non rilasciato] vuota. -->
 
+### Corretto
+- Lo stop della scansione è controllato anche mentre si legge una cartella con moltissime voci
+
 ### Aggiunto
 - Scansione parallela con dimensioni reali su disco (come `du`), hard link contati una volta e i 20 file più grandi
 - Albero delle cartelle `DirTree` e algoritmo squarified treemap
