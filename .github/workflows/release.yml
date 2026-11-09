@@ -1,0 +1,52 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+env:
+  CARGO_TERM_COLOR: always
+
+permissions:
+  contents: write
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Installa cargo-bundle
+        run: cargo install cargo-bundle --version 0.12.0 --locked
+      - name: Bundle .app e .dmg
+        run: cargo bundle --release
+      - name: Rinomina il .dmg
+        run: cp target/release/bundle/dmg/MacDirViews.dmg "MacDirViews-${GITHUB_REF_NAME}-macos.dmg"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: MacDirViews-*-macos.dmg
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Crea lo .zip
+        shell: pwsh
+        run: Compress-Archive -Path target/release/macdirviews.exe -DestinationPath "MacDirViews-$env:GITHUB_REF_NAME-windows.zip"
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: MacDirViews-*-windows.zip
+
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - name: Crea il .tar.gz
+        run: tar -czf "MacDirViews-${GITHUB_REF_NAME}-linux.tar.gz" -C target/release macdirviews
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: MacDirViews-*-linux.tar.gz

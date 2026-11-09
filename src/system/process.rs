@@ -84,20 +84,16 @@ pub fn open_full_disk_access_settings() -> Result<(), String> {
     }
 }
 
-#[cfg(test)]
+// Solo unix: su Windows non c'è un oracolo indipendente (il runner CI è già amministratore).
+#[cfg(all(test, unix))]
 mod tests {
     use super::*;
 
     #[test]
     fn is_root_concorda_con_l_utente_corrente() {
         // `USER` non è definita in tutti gli ambienti (es. container): si chiede l'uid a `id`.
-        #[cfg(unix)]
-        let expected = {
-            let output = std::process::Command::new("id").arg("-u").output().expect("comando id");
-            String::from_utf8_lossy(&output.stdout).trim() == "0"
-        };
-        #[cfg(not(unix))]
-        let expected = false;
+        let output = std::process::Command::new("id").arg("-u").output().expect("comando id");
+        let expected = String::from_utf8_lossy(&output.stdout).trim() == "0";
         assert_eq!(is_root(), expected);
     }
 }

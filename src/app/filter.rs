@@ -265,7 +265,7 @@ mod tests {
         assert_eq!(analysis.unused_aging, AgingFilter::Year1);
         assert_eq!(analysis.unused.len(), 1);
         assert_eq!(analysis.unused[0].name, "Foto.png");
-        assert_eq!(analysis.unused[0].path, "/r/docs/Foto.png");
+        assert_eq!(analysis.unused[0].path, std::path::Path::new("/r").join("docs").join("Foto.png").to_string_lossy());
     }
 
     #[test]

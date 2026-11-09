@@ -81,7 +81,11 @@ fn la_dimensione_e_reale_e_cumulativa() {
     assert_eq!(result.summary.file_count, 2);
     let files: u64 = file_sizes(&result).iter().sum();
     assert!(files >= 300_010, "la dimensione su disco non è inferiore a quella nominale");
+    // Su unix è `blocks * 512`; altrove è la dimensione logica del file (vedi `file_size`).
+    #[cfg(unix)]
     assert_eq!(files % 512, 0, "la dimensione è multipla del blocco da 512 byte");
+    #[cfg(not(unix))]
+    assert_eq!(files, 300_010, "su Windows la dimensione è quella logica");
     assert!(result.tree.total_size() >= files);
 }
 

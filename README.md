@@ -1,127 +1,103 @@
-# IA Project Template
+# MacDirViews
 
-[![License: CC BY-NC 4.0](https://img.shields.io/badge/License-CC%20BY--NC%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc/4.0/)
+Visualizzatore di spazio disco in stile WinDirStat / DaisyDisk, con Junk Cleaner e Duplicate Finder.
+App desktop nativa scritta in Rust (eframe/egui), interamente in italiano. macOS è il sistema
+primario; Windows e Linux sono supportati ma meno provati (vedi [Limitazioni](#limitazioni)).
 
-Template di documentazione e workflow per progetti software sviluppati con
-assistenza AI (Claude Code).
+Software per uso personale dell'autore, rilasciato con licenza CC BY-NC 4.0.
 
-Clonando questa repo si ottiene una struttura pronta all'uso: documentazione
-preimpostata, regole operative per l'AI, un processo di inizializzazione
-guidato e un workflow iterativo standardizzato.
+## Funzioni
 
----
+- **Scansione** di una cartella o di un volume, parallela e annullabile; percorso da campo di testo,
+  «Sfoglia», trascinamento o «Scansiona tutto». Mostra totale occupato, file al secondo, durata e
+  l'elenco delle cartelle illeggibili. Gli hard link sono contati una sola volta.
+- **Treemap** interattiva (fino a 50 blocchi più «altri»), vista **Albero** e vista **Split**;
+  navigazione con doppio click, Indietro/Avanti/Su e breadcrumb.
+- **Filtri e classifiche**: ricerca per testo, soglia minima, filtro per età, Top 10 cartelle,
+  Top 20 file, file inutilizzati.
+- **Eliminazione sicura** nel Cestino (o definitiva, dopo conferma); l'albero si aggiorna senza
+  riscansionare. Le cartelle di sistema, la Home e i loro antenati non sono eliminabili.
+- **Barra disco e volumi**: capienza usata/libera, scelta del volume, stato amministratore.
+- **Sincronizzazione live**: le modifiche esterne al filesystem aggiornano l'albero in modo
+  incrementale.
+- **Junk Cleaner**: cache e log con dimensione e totale recuperabile, spostati nel Cestino.
+- **Duplicate Finder**: gruppi di file identici verificati con hash del contenuto; almeno una copia
+  per gruppo resta sempre non selezionata.
+- **Esportazione** del contenuto della scansione in CSV o JSON.
+- **Cache dell'ultima scansione**, ricaricata all'avvio, e **confronto** tra due scansioni
+  (cartelle cresciute, diminuite, nuove, rimosse).
 
-## Come funziona
+## Installazione
 
-### 1. Clona e apri con Claude Code
+Gli installer sono nella pagina [Releases](https://github.com/Samuconfaa/MacDirViews/releases) del
+repository, quando è stata pubblicata una versione.
 
-```
-git clone <url-repo> nome-progetto
-cd nome-progetto
-```
+### macOS
 
-Apri la cartella con Claude Code. Il file `CLAUDE.md` alla root viene letto
-automaticamente dall'agente ad ogni sessione.
+1. Scarica `MacDirViews-<versione>-macos.dmg`, aprilo e trascina `MacDirViews` in Applicazioni.
+2. L'app non è firmata né notarizzata: al primo avvio Gatekeeper la blocca. Rimuovi l'attributo di
+   quarantena e riaprila:
 
-### 2. Inizializzazione automatica
+   ```bash
+   xattr -cr /Applications/MacDirViews.app
+   ```
 
-La prima cosa che Claude fa ad ogni sessione è controllare il git log:
+3. **Accesso completo al disco** (consigliato): senza, macOS impedisce la lettura di cartelle
+   protette (Library, Mail…), che compaiono come «saltate». Concedilo in *Impostazioni di Sistema →
+   Privacy e sicurezza → Accesso completo al disco*; l'app ne mostra la guida.
 
-```
-git log --oneline
-```
+### Windows
 
-Se non trova il commit `chore: configure project from template`, sa che il
-progetto non è ancora stato configurato e avvia il processo di setup.
+Scarica `MacDirViews-<versione>-windows.zip`, estrai `macdirviews.exe` ed eseguilo. Windows
+SmartScreen può avvisare perché l'eseguibile non è firmato.
 
-**Scrivi semplicemente**:
+### Linux
 
-```
-iniziamo
-```
+Scarica `MacDirViews-<versione>-linux.tar.gz`, estrai `macdirviews` ed eseguilo da una sessione
+desktop X11 o Wayland. Per spostare nel Cestino serve un desktop che implementi il Cestino
+freedesktop; «Apri nel file manager» usa `xdg-open`.
 
-Claude chiederà prima di tutto di descrivere il progetto liberamente.
-Sulla base della descrizione farà domande mirate solo su ciò che non è chiaro,
-poi compilerà automaticamente tutti i file di documentazione (`spec.md`,
-`architecture.md`, `plan.md`, ecc.) e aspetterà la tua approvazione prima
-di confermare.
+## Build da sorgente
 
-Al termine crea il branch `develop` ed esegue il commit di configurazione.
-Alla sessione successiva Claude troverà quel commit nel git log, eliminerà
-automaticamente la sezione di inizializzazione da `CLAUDE.md` e la committa.
-Da quel momento il file è pulito e il check non viene più eseguito.
+Serve la [toolchain Rust](https://rustup.rs) stabile.
 
-### 3. Sviluppo iterativo
-
-Ogni funzionalità viene sviluppata in un'iterazione separata. Per avviarne una:
-
-```
-voglio implementare [funzionalità]
-```
-
-Claude segue il processo definito in `docs/iteration-workflow.md`:
-
-1. Chiarisce i requisiti con domande mirate
-2. Crea un branch `iter/XX-nome-feature` da `develop`
-3. Redige il file `docs/iterations/it-XX.md` e aspetta approvazione
-4. Implementa il codice
-5. Guida l'utente nella verifica e nei test
-6. Risolve eventuali problemi documentandoli nel file di iterazione
-7. Verifica la Definition of Done
-8. Fa il merge su `develop` con `--no-ff`
-9. Chiude il file di iterazione e aggiorna la documentazione
-
-### 4. Rilascio
-
-Quando il progetto raggiunge uno stato stabile:
-
-```
-siamo pronti per il rilascio
+```bash
+git clone git@github.com:Samuconfaa/MacDirViews.git
+cd MacDirViews
+cargo run --release
 ```
 
-Claude esegue il merge di `develop` su `main` e crea un tag di versione.
+Su Linux possono servire le librerie di sistema di X11/Wayland per l'esecuzione della GUI.
 
----
+Per creare il bundle macOS (`.app` e `.dmg`, con icona) serve `cargo-bundle`:
 
-## Struttura del progetto
-
-```
-/
-├── CLAUDE.md                    ← letto automaticamente da Claude Code
-├── README.md                    ← questo file
-└── docs/
-    ├── spec.md                  ← specifica del progetto
-    ├── plan.md                  ← piano di lavoro e iterazioni previste
-    ├── architecture.md          ← decisioni architetturali
-    ├── iteration-workflow.md    ← processo passo-passo per ogni iterazione
-    ├── prompt-guide.md          ← prompt disponibili e cosa attivano
-    ├── test-matrix.md           ← tutti i casi di test manuali del progetto
-    ├── changelog.md             ← registro delle versioni rilasciate
-    └── iterations/
-        ├── README.md            ← template per i log di iterazione
-        ├── it-01.md             ← log iterazione 1 (creato durante lo sviluppo)
-        └── ...
+```bash
+cargo install cargo-bundle
+cargo bundle --release
 ```
 
----
+Il risultato è in `target/release/bundle/` (`osx/MacDirViews.app`, `dmg/MacDirViews.dmg`).
 
-## Strategia git
+Controlli di qualità:
 
-| Branch | Scopo |
-|--------|-------|
-| `main` | Versioni ufficiali rilasciate — tocca solo a milestone |
-| `develop` | Integrazione di tutte le iterazioni completate |
-| `iter/XX-nome` | Un branch per iterazione, nasce da `develop` e vi torna |
+```bash
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
 
----
+## Limitazioni
 
-## File di riferimento rapido
+- I cloni APFS (copy-on-write) non sono rilevabili con `stat`: non vengono segnalati come duplicati
+  né contati una sola volta.
+- Il comportamento su Windows e Linux è verificato da test automatici e dalla CI, ma l'interfaccia
+  grafica è stata provata a mano solo su macOS.
+- Su Linux «Apri nel file manager» apre la cartella senza selezionare l'elemento.
+- L'app non è firmata: vedi la nota Gatekeeper sopra.
 
-| Vuoi... | Leggi... |
-|---------|---------|
-| Sapere quali prompt usare | `docs/prompt-guide.md` |
-| Capire il processo di ogni iterazione | `docs/iteration-workflow.md` |
-| Vedere il template per un log di iterazione | `docs/iterations/README.md` |
-| Capire le regole operative dell'AI | `CLAUDE.md` |
-| Vedere cosa è cambiato tra le versioni | `docs/changelog.md` |
-| Consultare i casi di test del progetto | `docs/test-matrix.md` |
+## Documentazione
+
+Specifica, architettura, piano delle iterazioni e matrice dei test sono in [`docs/`](docs/).
+
+## Licenza
+
+[CC BY-NC 4.0](LICENSE): uso non commerciale, con attribuzione.
