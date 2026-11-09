@@ -27,22 +27,39 @@ pub struct JunkItem {
 }
 
 /// Cartelle (relative alla Home) il cui contenuto diretto è una voce ciascuno.
+#[cfg(not(windows))]
 const CHILDREN_OF: &[(&str, JunkCategory)] = &[
     ("Library/Caches", JunkCategory::UserCache),
     ("Library/Logs", JunkCategory::Logs),
     ("Library/Developer/Xcode/DerivedData", JunkCategory::XcodeBuild),
 ];
+#[cfg(windows)]
+const CHILDREN_OF: &[(&str, JunkCategory)] = &[
+    ("AppData/Local/Temp", JunkCategory::UserCache),
+    ("AppData/Local/CrashDumps", JunkCategory::Logs),
+];
 
 /// Cartelle (relative alla Home) che sono una voce intera.
+#[cfg(not(windows))]
 const WHOLE_DIRS: &[(&str, JunkCategory)] = &[
     (".npm", JunkCategory::PackageCache),
     (".cargo/registry", JunkCategory::PackageCache),
     (".gradle/caches", JunkCategory::PackageCache),
     ("Library/Caches/Homebrew", JunkCategory::PackageCache),
 ];
+#[cfg(windows)]
+const WHOLE_DIRS: &[(&str, JunkCategory)] = &[
+    ("AppData/Local/npm-cache", JunkCategory::PackageCache),
+    ("AppData/Local/pip/Cache", JunkCategory::PackageCache),
+    (".cargo/registry", JunkCategory::PackageCache),
+    (".gradle/caches", JunkCategory::PackageCache),
+];
 
 /// Cartelle che l'attraversamento della Home non visita mai.
+#[cfg(not(windows))]
 const NEVER_ENTER: &[&str] = &["Library", ".Trash", ".git", "Applications"];
+#[cfg(windows)]
+const NEVER_ENTER: &[&str] = &["AppData", "Application Data", "Local Settings", "Cookies", "NetHood", "PrintHood"];
 
 /// Una cartella con questo nome è un artefatto solo se accanto ci sono i file che lo giustificano.
 fn classify_artifact(dir: &Path, name: &str) -> Option<JunkCategory> {

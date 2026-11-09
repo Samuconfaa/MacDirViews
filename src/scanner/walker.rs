@@ -78,6 +78,8 @@ enum Message {
 const SHARDS: usize = 64;
 
 /// Insieme degli inode già contati, diviso in shard per ridurre la contesa tra i worker.
+// Su Windows gli hard link non sono deduplicati dallo scanner (servirebbe aprire ogni file): campo inutilizzato.
+#[cfg_attr(windows, allow(dead_code))]
 pub(crate) struct InodeSet {
     shards: Vec<Mutex<HashSet<(u64, u64)>>>,
 }

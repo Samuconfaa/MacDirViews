@@ -35,5 +35,11 @@ pub fn reveal_in_file_manager(path: &Path) -> Result<(), String> {
         command = Command::new("xdg-open");
         command.arg(path.parent().unwrap_or(path));
     }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
     command.spawn().map(|_| ()).map_err(|error| error.to_string())
 }

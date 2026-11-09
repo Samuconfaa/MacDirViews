@@ -34,6 +34,8 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Sincronizzazione live: a scansione finita l'albero si aggiorna entro ~1 s a creazioni, eliminazioni e variazioni di dimensione fatte da altri programmi, rileggendo solo le cartelle toccate (debounce 300 ms, tetto di 500 cartelle per ciclo); indicatore "● Live" nella barra di stato, polling ogni 2 s se l'osservazione nativa non parte
 - Duplicate Finder: cerca nella radice dell'ultima scansione file con stessa dimensione e stesso hash BLAKE3 (hard link esclusi, soglia minima e file nascosti opzionali); regola "tieni il più recente", almeno una copia per gruppo sempre conservata, spostamento nel Cestino con conferma
 - Junk Cleaner: cerca nella Home cache utente, log, DerivedData, cache dei gestori di pacchetti, `node_modules`, `__pycache__` e `target/` riconosciuti dai file marcatori; elenco con dimensioni e totale selezionato, conferma e spostamento nel Cestino in un thread (mai eliminazione definitiva)
+- Supporto Windows (compilazione verificata, comportamento non ancora provato su una macchina Windows): capienza disco, elenco unità, cartelle di sistema escluse, hard link nei duplicati, cartelle di Junk Cleaner, badge Admin e "Riavvia come amministratore" con UAC, data locale
+- Dipendenza `windows-sys` (solo Windows)
 
 ### Modificato
 - App rinominata in MacDirViews

@@ -7,9 +7,17 @@ const SKIPPED_PATHS: &[&str] = &["/dev", "/proc", "/sys", "/System/Volumes", "/V
 #[cfg(not(unix))]
 const SKIPPED_PATHS: &[&str] = &[];
 
+/// Cartelle di sistema di Windows, escluse a qualunque profondità (confronto senza maiuscole).
+#[cfg(windows)]
+const SKIPPED_NAMES: &[&str] = &["$recycle.bin", "system volume information"];
+
 /// Vero se `path` è una cartella da non attraversare. Si applica solo alle sottocartelle:
 /// la radice scelta dall'utente è sempre scansionata.
 pub fn is_scan_skipped(path: &Path) -> bool {
+    #[cfg(windows)]
+    if path.file_name().is_some_and(|name| SKIPPED_NAMES.contains(&name.to_string_lossy().to_lowercase().as_str())) {
+        return true;
+    }
     SKIPPED_PATHS.iter().any(|skipped| path == Path::new(skipped))
 }
 
@@ -41,7 +49,58 @@ pub fn list_volumes() -> Vec<Volume> {
     if cfg!(target_os = "macos") {
         volumes.extend(mounted_volumes(Path::new("/Volumes"), &root));
     }
+    #[cfg(windows)]
+    {
+        volumes = windows_drives();
+    }
     volumes
+}
+
+/// Unità fisse e rimovibili (`C:\`, `D:\`…), con l'etichetta del volume se esiste.
+#[cfg(windows)]
+fn windows_drives() -> Vec<Volume> {
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetDriveTypeW, GetLogicalDrives, GetVolumeInformationW,
+    };
+
+    // Valori di `GetDriveTypeW` (definiti in un modulo di windows-sys che non vale la pena abilitare).
+    const DRIVE_REMOVABLE: u32 = 2;
+    const DRIVE_FIXED: u32 = 3;
+
+    // SAFETY: nessuna precondizione; restituisce una maschera di bit, una per lettera.
+    let mask = unsafe { GetLogicalDrives() };
+    let mut found = Vec::new();
+    for index in 0..26u8 {
+        if mask & (1 << index) == 0 {
+            continue;
+        }
+        let letter = (b'A' + index) as char;
+        let path = PathBuf::from(format!("{letter}:\\"));
+        let wide = crate::system::winutil::to_wide(path.as_os_str());
+        // SAFETY: `wide` è terminata da NUL; `label` ha la capienza dichiarata; i puntatori nulli sono ammessi.
+        let (kind, label) = unsafe {
+            let kind = GetDriveTypeW(wide.as_ptr());
+            let mut label = [0u16; 261];
+            let ok = GetVolumeInformationW(
+                wide.as_ptr(),
+                label.as_mut_ptr(),
+                label.len() as u32,
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                std::ptr::null_mut(),
+                0,
+            );
+            let length = label.iter().position(|&unit| unit == 0).unwrap_or(0);
+            (kind, if ok != 0 { String::from_utf16_lossy(&label[..length]) } else { String::new() })
+        };
+        if kind != DRIVE_FIXED && kind != DRIVE_REMOVABLE {
+            continue;
+        }
+        let name = if label.is_empty() { format!("{letter}:") } else { format!("{label} ({letter}:)") };
+        found.push(Volume { name, path });
+    }
+    found
 }
 
 fn mounted_volumes(mount_dir: &Path, root: &Path) -> Vec<Volume> {
@@ -209,5 +268,27 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "Disco");
+    }
+}
+
+#[cfg(all(test, windows))]
+mod windows_tests {
+    use super::*;
+
+    #[test]
+    fn cartelle_di_sistema_windows_escluse_a_ogni_profondita() {
+        assert!(is_scan_skipped(Path::new(r"C:\$Recycle.Bin")));
+        assert!(is_scan_skipped(Path::new(r"D:\System Volume Information")));
+        assert!(!is_scan_skipped(Path::new(r"C:\Users")));
+    }
+
+    #[test]
+    fn percorsi_protetti_su_windows() {
+        let home = Path::new(r"C:\Users\mario");
+        assert!(forbidden_with_home(Path::new(r"C:\"), Some(home)));
+        assert!(forbidden_with_home(Path::new(r"C:\Windows\System32\x.dll"), Some(home)));
+        assert!(forbidden_with_home(Path::new(r"C:\PROGRAM FILES\App"), Some(home)));
+        assert!(forbidden_with_home(Path::new(r"C:\Users\mario"), Some(home)));
+        assert!(!forbidden_with_home(Path::new(r"C:\Users\mario\Downloads\a.zip"), Some(home)));
     }
 }
