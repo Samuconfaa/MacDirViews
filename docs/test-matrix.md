@@ -115,6 +115,23 @@ Verifica manuale su una cartella di prova (file di date diverse, una cartella co
 
 ---
 
+## Area: F7 — Barra disco, volumi e privilegi (it-06)
+
+Barra e menu provati sull'app reale (T7 montato); la logica ha unit test (`disk.rs`, `process.rs`, `protection.rs`, `actions.rs`).
+
+| ID | Caso | Precondizione | Azione | Esito atteso | Esito | Note |
+|----|------|---------------|--------|--------------|-------|------|
+| TC-F7-01 | Barra all'avvio | app appena avviata | guarda la seconda riga | "Macintosh HD: usati · liberi su totale" con barra proporzionale | ✅ | 91,7 GB usati, 136,6 liberi su 228,3 |
+| TC-F7-02 | Menu Volumi | app avviata | apri Volumi | elenco con Macintosh HD e i volumi montati | ✅ | Macintosh HD, Recovery, Samsung T7 |
+| TC-F7-03 | Scelta volume | menu aperto | scegli Samsung T7 | campo percorso `/Volumes/Samsung T7`, scansione parte, barra mostra T7 | ✅ | 117,1 usati su 931,3, coerente con `df` |
+| TC-F7-04 | Menu durante scansione | scansione in corso | guarda Volumi | menu disabilitato | ✅ | |
+| TC-F7-05 | Guida Accesso completo al disco | macOS | clicca il bottone, poi "Apri Impostazioni di Sistema" | finestra con 4 passi; si aprono le Impostazioni di Sistema; Chiudi la chiude | ✅ | processo System Settings avviato 12 s prima del controllo |
+| TC-F7-06 | Badge Admin | app avviata come root | guarda la seconda riga | badge "Admin" | 🔄 | serve `sudo` (password): coperto solo da test su `is_root` |
+| TC-F7-07 | Capienza non leggibile | percorso su volume sparito | scansiona/rimuovi volume | barra nascosta con messaggio | 🔄 | coperto da test (`un_errore_disco_nasconde_la_barra_e_lo_comunica`), non provato nella UI |
+| TC-F7-08 | Barra a fine scansione/eliminazione | scansione terminata | elimina un elemento | barra ricalcolata | 🔄 | ricalcolo a fine scansione visto solo indirettamente; eliminazione non riprovata |
+
+---
+
 ## Casi limite (cross-feature)
 
 <!-- Scenari che coinvolgono più funzionalità o che testano i confini del sistema.
@@ -154,3 +171,4 @@ Verifica manuale su una cartella di prova (file di date diverse, una cartella co
 |-----------|--------------|---------|---------|---------|------|
 | it-01 | 6 (F1) + REG-01 | 7 | 0 | 0 | verificati anche percorso inesistente, file al posto di cartella e /System |
 | it-05 | 11 (F5/F6) + REG | 11 | 0 | 3 | 🔄: filtri durante scansione, cartelle saltate, doppio click nell'albero; TC-F4-09 ora ✅ |
+| it-06 | 8 (F7) | 5 | 0 | 3 | 🔄: badge Admin (serve root), errore capienza nella UI, ricalcolo dopo eliminazione |

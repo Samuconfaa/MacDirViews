@@ -30,6 +30,7 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Pannello laterale: ricerca per nome, soglia minima logaritmica, filtro età, Top 10 cartelle, Top 20 file, file inutilizzati e cartelle saltate
 - Viste Albero (nodi espandibili con barre proporzionali) e Split, con selezione condivisa
 - Data di modifica salvata per ogni nodo durante la scansione
+- Barra disco usato/libero del volume corrente, menu Volumi (scelta = scansione), badge Admin e guida all'Accesso completo al disco con apertura delle Impostazioni di Sistema
 
 ### Modificato
 - App rinominata in MacDirViews
