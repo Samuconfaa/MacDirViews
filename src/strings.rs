@@ -55,7 +55,12 @@ pub fn selection_info(name: &str, size: &str, percent: f64) -> String {
     format!("{name} — {size} — {percent:.1}% della cartella")
 }
 
+#[cfg(target_os = "macos")]
 pub const MENU_REVEAL: &str = "Apri nel Finder";
+#[cfg(windows)]
+pub const MENU_REVEAL: &str = "Mostra in Esplora file";
+#[cfg(not(any(target_os = "macos", windows)))]
+pub const MENU_REVEAL: &str = "Apri nel file manager";
 pub const MENU_TRASH: &str = "Sposta nel Cestino";
 pub const MENU_DELETE: &str = "Elimina definitivamente…";
 pub const MENU_TRASH_CONFIRM: &str = "Sposta nel Cestino";
@@ -90,7 +95,14 @@ pub fn err_delete_failed(path: &str, detail: &str) -> String {
 }
 
 pub fn err_reveal_failed(detail: &str) -> String {
-    format!("Impossibile aprire il Finder: {detail}")
+    let manager = if cfg!(target_os = "macos") {
+        "il Finder"
+    } else if cfg!(windows) {
+        "Esplora file"
+    } else {
+        "il file manager"
+    };
+    format!("Impossibile aprire {manager}: {detail}")
 }
 
 pub fn deleted(name: &str, size: &str, permanent: bool) -> String {

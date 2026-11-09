@@ -32,6 +32,7 @@ const CHILDREN_OF: &[(&str, JunkCategory)] = &[
     ("Library/Caches", JunkCategory::UserCache),
     ("Library/Logs", JunkCategory::Logs),
     ("Library/Developer/Xcode/DerivedData", JunkCategory::XcodeBuild),
+    (".cache", JunkCategory::UserCache),
 ];
 #[cfg(windows)]
 const CHILDREN_OF: &[(&str, JunkCategory)] = &[
@@ -46,6 +47,8 @@ const WHOLE_DIRS: &[(&str, JunkCategory)] = &[
     (".cargo/registry", JunkCategory::PackageCache),
     (".gradle/caches", JunkCategory::PackageCache),
     ("Library/Caches/Homebrew", JunkCategory::PackageCache),
+    (".cache/pip", JunkCategory::PackageCache),
+    (".cache/yarn", JunkCategory::PackageCache),
 ];
 #[cfg(windows)]
 const WHOLE_DIRS: &[(&str, JunkCategory)] = &[
@@ -57,7 +60,7 @@ const WHOLE_DIRS: &[(&str, JunkCategory)] = &[
 
 /// Cartelle che l'attraversamento della Home non visita mai.
 #[cfg(not(windows))]
-const NEVER_ENTER: &[&str] = &["Library", ".Trash", ".git", "Applications"];
+const NEVER_ENTER: &[&str] = &["Library", ".Trash", ".git", "Applications", "snap"];
 #[cfg(windows)]
 const NEVER_ENTER: &[&str] = &["AppData", "Application Data", "Local Settings", "Cookies", "NetHood", "PrintHood"];
 
@@ -264,6 +267,23 @@ mod tests {
         assert_eq!(category(".npm"), Some(JunkCategory::PackageCache));
         assert_eq!(category(".cargo/registry"), Some(JunkCategory::PackageCache));
         assert_eq!(items.len(), 6, "Homebrew non va contata due volte: {items:?}");
+        let _ = fs::remove_dir_all(&home);
+    }
+
+    #[test]
+    fn cache_linux_in_dot_cache_senza_doppi_conteggi() {
+        let home = temp_home("linux");
+        write(&home.join(".cache/mozilla/a"), 8192);
+        write(&home.join(".cache/pip/b"), 8192);
+        write(&home.join(".cache/yarn/c"), 8192);
+        write(&home.join("snap/app/package.json"), 10);
+        write(&home.join("snap/app/node_modules/z.js"), 8192);
+        let items = scan(&home);
+        let category = |path: &str| items.iter().find(|item| item.path == home.join(path)).map(|item| item.category);
+        assert_eq!(category(".cache/mozilla"), Some(JunkCategory::UserCache));
+        assert_eq!(category(".cache/pip"), Some(JunkCategory::PackageCache));
+        assert_eq!(category(".cache/yarn"), Some(JunkCategory::PackageCache));
+        assert_eq!(items.len(), 3, "snap non si attraversa, pip e yarn non si contano due volte: {items:?}");
         let _ = fs::remove_dir_all(&home);
     }
 

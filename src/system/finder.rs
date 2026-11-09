@@ -41,5 +41,10 @@ pub fn reveal_in_file_manager(path: &Path) -> Result<(), String> {
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
         command.creation_flags(CREATE_NO_WINDOW);
     }
-    command.spawn().map(|_| ()).map_err(|error| error.to_string())
+    let mut child = command.spawn().map_err(|error| error.to_string())?;
+    // Il figlio va atteso, altrimenti resta zombie finché l'app è aperta.
+    std::thread::spawn(move || {
+        let _ = child.wait();
+    });
+    Ok(())
 }
