@@ -36,6 +36,12 @@ impl eframe::App for MacDirViewsApp {
             egui::TopBottomPanel::top("nav_bar").show(ctx, |ui| ui::nav_bar::show(ui, self));
         }
         egui::TopBottomPanel::bottom("status_bar").show(ctx, |ui| ui::show_status_bar(ui, self));
+        if self.scan_root.is_some() {
+            egui::SidePanel::right("side_panel")
+                .default_width(280.0)
+                .width_range(220.0..=480.0)
+                .show(ctx, |ui| ui::side_panel::show(ui, self));
+        }
         egui::CentralPanel::default().show(ctx, |ui| ui::central::show(ui, self));
         ui::delete_dialog::show(ctx, self);
     }

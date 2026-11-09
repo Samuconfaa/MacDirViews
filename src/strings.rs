@@ -104,3 +104,40 @@ pub fn deleted(name: &str, size: &str, permanent: bool) -> String {
 pub fn already_gone(name: &str) -> String {
     format!("{name} non esisteva più: rimosso dalla vista")
 }
+
+pub const VIEW_TREEMAP: &str = "Treemap";
+pub const VIEW_TREE: &str = "Albero";
+pub const VIEW_SPLIT: &str = "Split";
+pub const NO_FILTER_MATCH: &str = "Nessun elemento corrisponde ai filtri.";
+pub const PANEL_FILTERS: &str = "Filtri";
+pub const FILTER_SEARCH_HINT: &str = "Cerca per nome…";
+pub const FILTER_MIN_SIZE: &str = "Soglia minima";
+pub const FILTER_SIZE_OFF: &str = "Nessuna";
+pub const FILTER_AGE: &str = "Età";
+pub const BTN_RESET: &str = "Resetta";
+pub const PANEL_TOP_DIRS: &str = "Top 10 cartelle";
+pub const PANEL_TOP_FILES: &str = "Top 20 file";
+pub const PANEL_EMPTY_LIST: &str = "Nessun elemento.";
+pub const PANEL_SCANNING_HINT: &str = "Le classifiche si completano a fine scansione.";
+
+pub fn aging_label(filter: crate::app::filter::AgingFilter) -> &'static str {
+    use crate::app::filter::AgingFilter;
+    match filter {
+        AgingFilter::Any => "Qualsiasi",
+        AgingFilter::Days30 => "> 30 giorni fa",
+        AgingFilter::Months6 => "> 6 mesi fa",
+        AgingFilter::Year1 => "> 1 anno fa",
+    }
+}
+
+pub fn panel_unused(filter: crate::app::filter::AgingFilter) -> String {
+    format!("File inutilizzati ({})", aging_label(filter))
+}
+
+pub fn panel_skipped(count: usize) -> String {
+    format!("Cartelle saltate ({count})")
+}
+
+pub fn filter_matches(count: usize) -> String {
+    format!("{count} file corrispondono ai filtri")
+}

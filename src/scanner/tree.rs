@@ -14,11 +14,18 @@ pub struct DirNode {
     /// Dimensione cumulativa: `own_size` più quella di tutti i discendenti.
     pub size: u64,
     pub children: Vec<u32>,
+    /// Ultima modifica in secondi dall'epoca Unix; `None` se illeggibile.
+    pub mtime: Option<u64>,
 }
 
 impl DirNode {
     pub fn new(name: String, parent: u32, is_dir: bool, own_size: u64) -> Self {
-        Self { name, parent, is_dir, own_size, size: own_size, children: Vec::new() }
+        Self { name, parent, is_dir, own_size, size: own_size, children: Vec::new(), mtime: None }
+    }
+
+    pub fn with_mtime(mut self, mtime: Option<u64>) -> Self {
+        self.mtime = mtime;
+        self
     }
 
     /// Segnaposto per un id non ancora ricevuto: non è collegato a nessun genitore.

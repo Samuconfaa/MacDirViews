@@ -2,10 +2,13 @@ use std::fs;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use crate::app::block::build_items;
-use crate::app::{BreadcrumbEntry, DeleteResult, MacDirViewsApp, PendingDelete, ScanOutcome, Selection};
+use crate::app::block::{build_items, build_tree_rows};
+use crate::app::filter::{analyze, now_secs};
+use crate::app::{
+    BreadcrumbEntry, DeleteResult, MacDirViewsApp, PendingDelete, ScanOutcome, Selection, ViewMode,
+};
 use crate::scanner::tree::{NO_PARENT, ROOT_ID};
 use crate::scanner::walker;
 use crate::strings;
@@ -54,6 +57,9 @@ const SYSTEM_ROOT: &str = "C:\\";
 #[cfg(not(windows))]
 const SYSTEM_ROOT: &str = "/";
 
+/// Durante la scansione, con filtri attivi, l'analisi si ricalcola al massimo con questo intervallo.
+const ANALYSIS_INTERVAL: Duration = Duration::from_secs(1);
+
 impl MacDirViewsApp {
     pub fn start_scan_from_input(&mut self) {
         match resolve_scan_path(&self.path_input) {
@@ -89,6 +95,12 @@ impl MacDirViewsApp {
         self.cancel_flag.store(false, Ordering::Release);
         self.files_counter.store(0, Ordering::Release);
         self.items.clear();
+        self.tree_rows.clear();
+        self.expanded_tree_nodes.clear();
+        self.analysis = None;
+        self.last_analysis = None;
+        self.no_filter_match = false;
+        self.skipped.clear();
         self.total_size = 0;
         self.selected = None;
         self.has_data = false;
@@ -169,22 +181,83 @@ impl MacDirViewsApp {
     }
 
     /// Copia i dati della cartella corrente dall'albero condiviso e rilascia subito il lock:
-    /// il disegno non lo tiene mai.
+    /// il disegno non lo tiene mai. L'analisi dei filtri si ricalcola qui, mai nel disegno.
     pub fn refresh(&mut self) {
-        let (items, total, breadcrumb) = {
-            let tree = self.tree.lock();
-            let breadcrumb: Vec<BreadcrumbEntry> = tree
-                .ancestors(self.current_dir)
-                .into_iter()
-                .map(|id| BreadcrumbEntry { id, name: breadcrumb_name(&tree.node(id).name, id) })
-                .collect();
-            (build_items(&tree, self.current_dir), tree.node(self.current_dir).size, breadcrumb)
+        let tree = self.tree.lock();
+        let filtering = self.filters.is_active();
+        let scanning = self.is_scanning();
+        let stale = self.analysis.is_none()
+            || self.last_analysis.is_none_or(|last| scanning && last.elapsed() >= ANALYSIS_INTERVAL);
+        if scanning && !filtering {
+            self.analysis = None;
+        } else if stale {
+            self.analysis = Some(analyze(&tree, &self.filters, now_secs()));
+            self.last_analysis = Some(Instant::now());
+        }
+        let sizes = self.analysis.as_ref().map(|analysis| analysis.sizes.as_slice());
+        let breadcrumb: Vec<BreadcrumbEntry> = tree
+            .ancestors(self.current_dir)
+            .into_iter()
+            .map(|id| BreadcrumbEntry { id, name: breadcrumb_name(&tree.node(id).name, id) })
+            .collect();
+        let items = build_items(&tree, self.current_dir, sizes);
+        self.tree_rows = if self.view_mode.shows_tree() {
+            build_tree_rows(&tree, self.current_dir, &self.expanded_tree_nodes, sizes)
+        } else {
+            Vec::new()
         };
+        let total = tree.node(self.current_dir).size;
+        drop(tree);
+        self.no_filter_match = filtering && items.is_empty() && total > 0;
         self.has_data = !items.is_empty();
-        self.is_empty = !self.has_data && self.scan_finished;
+        self.is_empty = !self.has_data && self.scan_finished && !self.no_filter_match;
         self.items = items;
         self.total_size = total;
         self.breadcrumb = breadcrumb;
+    }
+
+    /// Cambia un filtro: ricalcola subito, anche durante la scansione.
+    pub fn filters_changed(&mut self) {
+        self.last_analysis = None;
+        self.refresh();
+    }
+
+    pub fn reset_filters(&mut self) {
+        self.filters.reset();
+        self.filters_changed();
+    }
+
+    pub fn set_view_mode(&mut self, mode: ViewMode) {
+        self.view_mode = mode;
+        self.refresh();
+    }
+
+    /// Espande o comprime una cartella della vista Albero.
+    pub fn toggle_expanded(&mut self, id: u32) {
+        if !self.expanded_tree_nodes.remove(&id) {
+            self.expanded_tree_nodes.insert(id);
+        }
+        self.refresh();
+    }
+
+    /// Porta alla cartella che contiene `id`, espande il percorso nell'albero e lo seleziona
+    /// (usato dalle classifiche del pannello laterale).
+    pub fn go_to_node(&mut self, id: u32) {
+        let (parent, chain) = {
+            let tree = self.tree.lock();
+            if id as usize >= tree.len() {
+                return;
+            }
+            let parent = tree.node(id).parent;
+            (parent, tree.ancestors(id))
+        };
+        if parent == NO_PARENT {
+            return;
+        }
+        self.navigate_to(parent);
+        self.expanded_tree_nodes.extend(chain.iter().copied().filter(|&ancestor| ancestor != id));
+        self.selected = Some(Selection::Node(id));
+        self.refresh();
     }
 
     /// Percorso del nodo selezionato, se la selezione è un nodo dell'albero.
@@ -283,7 +356,9 @@ impl MacDirViewsApp {
         if let Some(ids) = removed {
             self.back_stack.retain(|entry| !ids.contains(entry));
             self.forward_stack.retain(|entry| !ids.contains(entry));
+            self.expanded_tree_nodes.retain(|entry| !ids.contains(entry));
         }
+        self.last_analysis = None;
         self.selected = None;
         self.refresh();
     }
@@ -311,9 +386,11 @@ impl MacDirViewsApp {
         };
         let seconds = self.scan_started.map_or(0.0, |start| start.elapsed().as_secs_f64());
         self.scan_finished = matches!(&outcome, ScanOutcome::Finished(summary) if !summary.cancelled);
+        self.last_analysis = None;
         self.refresh();
         match outcome {
             ScanOutcome::Finished(summary) => {
+                self.skipped = summary.skipped.clone();
                 self.status = if summary.cancelled {
                     strings::scan_cancelled(summary.file_count, seconds)
                 } else {

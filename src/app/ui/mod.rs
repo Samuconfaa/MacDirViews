@@ -2,7 +2,9 @@ pub mod central;
 pub mod delete_dialog;
 pub mod folder_menu;
 pub mod nav_bar;
+pub mod side_panel;
 pub mod top_bar;
+pub mod tree_view;
 
 use eframe::egui;
 
@@ -16,10 +18,10 @@ pub fn show_status_bar(ui: &mut egui::Ui, app: &MacDirViewsApp) {
             ui.spinner();
         }
         ui.label(&app.status);
-        if let Some(item) = app.selected_item() {
+        if let Some((name, size)) = app.selected_info() {
             ui.separator();
-            let percent = if app.total_size == 0 { 0.0 } else { item.size as f64 * 100.0 / app.total_size as f64 };
-            ui.label(strings::selection_info(&item.name, &fmt_size(item.size), percent));
+            let percent = if app.total_size == 0 { 0.0 } else { size as f64 * 100.0 / app.total_size as f64 };
+            ui.label(strings::selection_info(name, &fmt_size(size), percent));
         }
         if app.has_data {
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

@@ -2,8 +2,8 @@ use eframe::egui::{self, Align2, Color32, FontId, Sense, Stroke};
 
 use crate::app::block::{Rect, TreemapItem};
 use crate::app::squarify::squarify;
-use crate::app::ui::folder_menu;
-use crate::app::{MacDirViewsApp, Selection};
+use crate::app::ui::{folder_menu, tree_view};
+use crate::app::{MacDirViewsApp, Selection, ViewMode};
 use crate::strings;
 use crate::utils::format::fmt_size;
 
@@ -13,7 +13,18 @@ const MIN_SIZE_LINE_HEIGHT: f32 = 46.0;
 
 pub fn show(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
     if app.has_data {
-        show_treemap(ui, app);
+        match app.view_mode {
+            ViewMode::Treemap => show_treemap(ui, app),
+            ViewMode::Tree => tree_view::show(ui, app),
+            ViewMode::Split => {
+                ui.columns(2, |columns| {
+                    show_treemap(&mut columns[0], app);
+                    tree_view::show(&mut columns[1], app);
+                });
+            }
+        }
+    } else if app.no_filter_match {
+        message(ui, strings::NO_FILTER_MATCH, false);
     } else if app.is_scanning() {
         message(ui, &app.status, true);
     } else if app.is_empty {
