@@ -23,6 +23,12 @@ pub fn fmt_date(secs: u64) -> String {
     format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}")
 }
 
+/// Data e ora UTC in ISO 8601 ("2026-11-09T16:05:00Z"), adatta ai file esportati.
+pub fn fmt_iso_utc(secs: u64) -> String {
+    let (year, month, day, hour, minute) = utc_broken_down(secs);
+    format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{:02}Z", secs % 60)
+}
+
 #[cfg(unix)]
 fn broken_down(secs: u64) -> (i64, u32, u32, u32, u32) {
     let time = secs as libc::time_t;
@@ -101,5 +107,6 @@ mod tests {
         assert_eq!(utc_broken_down(0), (1970, 1, 1, 0, 0));
         assert_eq!(utc_broken_down(1_794_240_300), (2026, 11, 9, 16, 5));
         assert_eq!(fmt_date(0), "—");
+        assert_eq!(fmt_iso_utc(1_794_240_345), "2026-11-09T16:05:45Z");
     }
 }

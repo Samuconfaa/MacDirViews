@@ -29,6 +29,7 @@ impl eframe::App for MacDirViewsApp {
             self.repaint_ctx = Some(ctx.clone());
         }
         self.init_disk_once();
+        self.init_archive_once();
         self.handle_dropped_files(ctx);
         self.collect_scan_outcome();
         if self.is_scanning() {
@@ -42,7 +43,8 @@ impl eframe::App for MacDirViewsApp {
         self.collect_delete_result();
         self.collect_junk_results();
         self.collect_duplicates_results();
-        if self.is_deleting() || self.junk.is_busy() || self.duplicates.is_busy() {
+        self.collect_archive_results();
+        if self.is_deleting() || self.junk.is_busy() || self.duplicates.is_busy() || self.is_archive_busy() {
             ctx.request_repaint_after(REPAINT_INTERVAL);
         }
 
@@ -62,6 +64,7 @@ impl eframe::App for MacDirViewsApp {
         ui::fda_guide::show(ctx, self);
         ui::junk_dialog::show(ctx, self);
         ui::duplicates_dialog::show(ctx, self);
+        ui::compare_dialog::show(ctx, self);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {

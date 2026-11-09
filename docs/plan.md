@@ -61,7 +61,7 @@ recente stabile compatibile, verificata con `cargo` al momento dell'aggiunta e r
 |-----------|---------|-------|--------------------------|-------------|------------|
 | `eframe` | 0.29 | finestra e UI immediate-mode (egui) | Obbligatoria | UI nativa GPU senza web runtime | it-02 |
 | `rfd` | 0.15 | dialog di scelta cartella nativo | Obbligatoria | nessuna alternativa built-in | it-02 |
-| `dirs` | ultima stabile | home e directory cache | Obbligatoria | sostituisce `dirs-next` (non mantenuto) | it-01 |
+| `dirs` | — | home e directory cache | Non usata | sostituita da `std::env` (home) e variabili d'ambiente per la cache; mai aggiunta | — |
 | `rayon` | 1.10 | parallelismo scansione/duplicati | Obbligatoria | work-stealing già pronto | it-01 |
 | `crossbeam-channel` | 0.5 | coda di directory MPMC del walker | Obbligatoria | `std::mpsc` non è multi-consumatore | it-01 |
 | `parking_lot` | ultima stabile | `Mutex` senza poisoning | Obbligatoria | nessun `unwrap()` sui lock | it-01 |
@@ -70,7 +70,7 @@ recente stabile compatibile, verificata con `cargo` al momento dell'aggiunta e r
 | `notify` | ultima stabile | watcher FSEvents/inotify | Obbligatoria | sync live; debounce scritto a mano | it-07 |
 | `blake3` | 1 (feature predefinite: nessun `rayon`/`mmap`) | hash dei duplicati | Obbligatoria | veloce, 256 bit; thread std e letture a blocchi con annullamento | it-09 |
 | `windows-sys` | ultima stabile | `GetDiskFreeSpaceExW`, elevazione (solo Windows) | Obbligatoria su Windows | API native | it-10 |
-| `serde` + formato | da decidere | cache e export JSON | Da decidere | valutare scrittura manuale vs `serde` + `serde_json` | it-11 (approvazione dedicata) |
+| `serde` + formato | — | cache e export JSON | Scartata | scrittura manuale (decisione approvata in it-11) | — |
 
 ### Regole per le dipendenze
 
@@ -250,7 +250,7 @@ Nessun co-autore automatico nei commit.
 | RT5 | Nessuna macchina Windows/Linux per verifica manuale | Media | Medio | `cargo check --target`, CI su runner nativi, VM | Aperto |
 | RT6 | Scope creep | Alta | Medio | scope bloccato in `spec.md` | Aperto |
 | RT7 | Dipendenze aggiunte senza valutazione | Media | Basso | revisione a ogni iterazione | Aperto |
-| RT8 | Formato cache/export (`serde`) non deciso | Media | Basso | decisione esplicita in it-11 | Aperto |
+| RT8 | Formato cache/export (`serde`) non deciso | Media | Basso | decisione esplicita in it-11: formato scritto a mano | Chiuso |
 
 ---
 

@@ -103,6 +103,8 @@ impl MacDirViewsApp {
         self.back_stack.clear();
         self.forward_stack.clear();
         self.breadcrumb.clear();
+        self.archive.from_cache = None;
+        self.archive.current_created = None;
         self.scan_started = Some(Instant::now());
         self.scan_root = Some(root.clone());
         self.refresh_disk_usage(root.clone());
@@ -269,6 +271,7 @@ impl MacDirViewsApp {
         !self.is_scanning()
             && !self.is_deleting()
             && self.pending_delete.is_none()
+            && self.archive.from_cache.is_none()
             && self.selected_path().is_some_and(|path| !protection::is_deletion_forbidden(&path))
     }
 
@@ -509,6 +512,7 @@ impl MacDirViewsApp {
         }
         if self.scan_finished {
             self.start_live_sync();
+            self.save_scan_to_archive();
         }
         match outcome {
             ScanOutcome::Finished(summary) => {

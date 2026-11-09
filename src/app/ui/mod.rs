@@ -1,4 +1,5 @@
 pub mod central;
+pub mod compare_dialog;
 pub mod delete_dialog;
 pub mod fda_guide;
 pub mod folder_menu;

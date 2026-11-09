@@ -36,6 +36,10 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Junk Cleaner: cerca nella Home cache utente, log, DerivedData, cache dei gestori di pacchetti, `node_modules`, `__pycache__` e `target/` riconosciuti dai file marcatori; elenco con dimensioni e totale selezionato, conferma e spostamento nel Cestino in un thread (mai eliminazione definitiva)
 - Supporto Windows (compilazione verificata, comportamento non ancora provato su una macchina Windows): capienza disco, elenco unità, cartelle di sistema escluse, hard link nei duplicati, cartelle di Junk Cleaner, badge Admin e "Riavvia come amministratore" con UAC, data locale
 - Dipendenza `windows-sys` (solo Windows)
+- Esporta in CSV o JSON tutti gli elementi della scansione (percorso, tipo, dimensione, data ISO UTC)
+- Archivio delle ultime 5 scansioni complete per cartella (formato testo versionato, nella directory cache dell'utente); l'ultima si riapre all'avvio con data visibile e in sola lettura (eliminazione bloccata finché non si riscansiona)
+- Confronto tra due scansioni della stessa cartella: nuove, rimosse, cresciute e diminuite con delta in byte, filtro per tipo, esportazione CSV delle differenze
+- Cache corrotta o di versione diversa ignorata con messaggio; disco pieno comunicato senza perdere i dati
 
 ### Modificato
 - App rinominata in MacDirViews

@@ -223,6 +223,30 @@ compilazione e clippy sul target `x86_64-pc-windows-msvc` e le regressioni su ma
 | TC-F11-09 | Badge Admin e riavvio UAC | Windows | "Riavvia come amministratore" | prompt UAC, app riaperta con badge Admin; annullando l'app resta aperta | 🔄 | |
 | TC-F11-10 | Data locale | Windows | dialog Duplicati | ora locale | 🔄 | |
 
+## Area: F12 — Export, cache e confronto (it-11)
+
+Provati sull'app reale (build release in un `.app` temporaneo) con una cartella di prova di 3 sottocartelle (una con virgola e virgolette nel nome). Il pannello di salvataggio nativo non accetta digitazione in background: si salva nella cartella proposta (Documenti) e i file di prova sono stati poi rimossi.
+
+| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
+|----|-------------|---------------|-------|------------------|-------|------|
+| TC-F12-01 | Esporta disabilitato senza scansione | app appena avviata, archivio vuoto | guarda "Esporta…" e "Confronta…" | non cliccabili | ✅ | |
+| TC-F12-02 | Export CSV | scansione completata | "Esporta…" → "CSV…" → Salva | 7 righe + intestazione; virgole e virgolette nel nome in escape; date ISO UTC; stato "Esportati 7 elementi" | ✅ | |
+| TC-F12-03 | Export JSON | come sopra | "Esporta…" → "JSON…" | JSON valido (`json.load`), 7 elementi, `creata` presente | ✅ | |
+| TC-F12-04 | Export annullato | pannello di salvataggio aperto | Annulla | nessun file, nessun errore | ✅ | |
+| TC-F12-05 | Salvataggio in cache | scansione completata | guarda `~/Library/Caches/MacDirViews/scans` | file `.scan` con intestazione e 7 nodi | ✅ | |
+| TC-F12-06 | Riapertura da cache | cache salvata | chiudi e riapri l'app | scansione già caricata, stato "Da cache: scansione del … 7 elementi"; Duplicati disabilitato | ✅ | |
+| TC-F12-07 | Eliminazione bloccata su dati da cache | dati da cache | `can_delete_selected` | falso | ✅ | solo test automatici |
+| TC-F12-08 | Cache corrotta | riga danneggiata nel file più recente | riapri l'app | "Cache ignorata: file danneggiato (riga 2 non valida)", app vuota, nessun crash | ✅ | |
+| TC-F12-09 | Cache di versione diversa | `MDVSCAN 9` | riapri l'app | "Cache ignorata: formato versione 9 non supportato" | ✅ | solo test automatici |
+| TC-F12-10 | Confronto con una sola scansione | un solo file in archivio | "Confronta…" | messaggio "Servono almeno due scansioni…", pulsante Confronta disabilitato | ✅ | |
+| TC-F12-11 | Confronto di due scansioni | dopo aver tolto una cartella, ingrandita una, aggiunta una, ridotta una | "Confronta…" (Prima: archivio, Dopo: corrente) → Confronta | totale 4,3 → 5,5 MB (+1,2 MB); cresciuta +1,9 MB, rimossa −980 KB, nuova +684 KB, diminuita −392 KB | ✅ | |
+| TC-F12-12 | Filtro per tipo | risultato mostrato | clic su "Rimosse (1)" | solo la riga rimossa | ✅ | |
+| TC-F12-13 | Esporta differenze | risultato mostrato | "Esporta differenze (CSV)…" | 4 righe con prima, dopo e delta in byte | ✅ | |
+| TC-F12-14 | Disco pieno nel salvataggio cache | archivio su volume pieno (symlink) | scansione | "Scansione non salvata in cache: … No space left on device", app viva, dati intatti | ✅ | |
+| TC-F12-15 | Disco pieno nell'export | percorso di destinazione su volume pieno | export | errore comunicato, nessun file a metà | 🔄 | pannello di salvataggio non pilotabile; percorso d'errore coperto da test (destinazione inesistente) e dal TC-F12-14 |
+| TC-F12-16 | Potatura a 5 scansioni | più di 5 salvataggi della stessa radice | salva 7 volte | restano le 5 più recenti | ✅ | solo test automatici |
+| TC-F12-17 | Elenco oltre 500 righe | confronto con più di 500 differenze | apri il risultato | prime 500 per |delta| con avviso e totale | 🔄 | logica semplice, non provata su dati reali |
+
 ---
 
 ## Test di regressione
@@ -252,3 +276,4 @@ compilazione e clippy sul target `x86_64-pc-windows-msvc` e le regressioni su ma
 | it-08 | 10 (F9) + REG | 8 | 0 | 2 | 🔄: ferma ricerca, voce non spostabile; regressione su Recovery ✅ |
 | it-09 | 12 (F10) + REG | 10 | 0 | 2 | 🔄: ferma ricerca, file non leggibile; regressione: scansione, treemap e sync live ✅ |
 | it-10 | 10 (F11) + REG | 1 | 0 | 9 | 🔄: tutto il comportamento Windows (nessuna macchina); regressione macOS: avvio, capienza disco, Volumi, scansione, duplicati (nascosti esclusi) ✅ |
+| it-11 | 17 (F12) + REG | 15 | 0 | 2 | 🔄: export su volume pieno, elenco oltre 500 righe; regressione: avvio, scansione, treemap, filtri e barra disco ✅; non rieseguiti Junk Cleaner, eliminazione, duplicati e sync live (codice non toccato) |
