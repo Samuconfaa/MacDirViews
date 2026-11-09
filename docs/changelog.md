@@ -31,6 +31,7 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Viste Albero (nodi espandibili con barre proporzionali) e Split, con selezione condivisa
 - Data di modifica salvata per ogni nodo durante la scansione
 - Barra disco usato/libero del volume corrente, menu Volumi (scelta = scansione), badge Admin e guida all'Accesso completo al disco con apertura delle Impostazioni di Sistema
+- Sincronizzazione live: a scansione finita l'albero si aggiorna entro ~1 s a creazioni, eliminazioni e variazioni di dimensione fatte da altri programmi, rileggendo solo le cartelle toccate (debounce 300 ms, tetto di 500 cartelle per ciclo); indicatore "● Live" nella barra di stato, polling ogni 2 s se l'osservazione nativa non parte
 
 ### Modificato
 - App rinominata in MacDirViews

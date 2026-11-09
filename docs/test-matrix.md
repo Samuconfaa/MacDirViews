@@ -149,6 +149,22 @@ Barra e menu provati sull'app reale (T7 montato); la logica ha unit test (`disk.
 
 ---
 
+## Area: F8 — Sincronizzazione live (it-07)
+
+Provata sull'app reale scansionando una cartella temporanea e modificandola da terminale; la logica ha test in `tests/sync_live.rs` e unit test in `tree.rs`/`actions.rs`.
+
+| ID | Caso | Precondizione | Azione | Esito atteso | Esito | Note |
+|----|------|---------------|--------|--------------|-------|------|
+| TC-F8-01 | Creazione file e cartella | scansione finita, "● Live" in barra | da terminale crea un file da 5 MB e una cartella con un file | entro ~1 s blocchi e totale si aggiornano | ✅ | totale 3,8 → 10,5 MB in <1,2 s |
+| TC-F8-02 | Eliminazione file | come sopra | da terminale elimina un file | il blocco scompare, totale ridotto | ✅ | |
+| TC-F8-03 | Tempesta di eventi | come sopra | crea 40 cartelle da 30 file in un ciclo | totale finale uguale a `du` e a una riscansione | ✅ | 12,3 MB = `du`; la riscansione dà 12,3 MB, 1203 file |
+| TC-F8-04 | Watcher spento in scansione | scansione in corso | avvia una nuova scansione | il watcher si ferma prima; a fine scansione riparte ("● Live") | ✅ | riscansione provata; l'indicatore ricompare |
+| TC-F8-05 | Cartella in vista eliminata | si è entrati in una cartella | da terminale elimina quella cartella | ritorno alla radice, selezione e cronologia ripulite | 🔄 | coperto da test (`la_sincronizzazione_ripulisce_stato…`), non provato nella UI |
+| TC-F8-06 | Fallback a polling | osservazione nativa non disponibile | — | "● Live (controllo ogni 2 s)" e messaggio | 🔄 | non riproducibile su macOS; solo codice |
+| TC-F8-07 | Eliminazione fatta dall'app | scansione finita | elimina un elemento dal menu | nessun doppio aggiornamento né errori | 🔄 | richiede click destro (controllo schermo intero); coperto da idempotenza (`un_nodo_staccato…`, `…seconda_sincronizzazione_non_cambia_nulla`) |
+
+---
+
 ## Test di regressione
 
 <!-- Questo elenco cresce ad ogni iterazione.
@@ -172,3 +188,4 @@ Barra e menu provati sull'app reale (T7 montato); la logica ha unit test (`disk.
 | it-01 | 6 (F1) + REG-01 | 7 | 0 | 0 | verificati anche percorso inesistente, file al posto di cartella e /System |
 | it-05 | 11 (F5/F6) + REG | 11 | 0 | 3 | 🔄: filtri durante scansione, cartelle saltate, doppio click nell'albero; TC-F4-09 ora ✅ |
 | it-06 | 8 (F7) | 5 | 0 | 3 | 🔄: badge Admin (serve root), errore capienza nella UI, ricalcolo dopo eliminazione |
+| it-07 | 7 (F8) + REG | 4 | 0 | 3 | 🔄: cartella in vista eliminata, fallback a polling, eliminazione dell'app con watcher attivo |

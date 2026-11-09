@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
 
 pub const ROOT_ID: u32 = 0;
 pub const NO_PARENT: u32 = u32::MAX;
@@ -32,6 +33,25 @@ impl DirNode {
     fn placeholder() -> Self {
         Self::new(String::new(), NO_PARENT, true, 0)
     }
+}
+
+/// Voce letta dal disco per allineare una cartella dell'albero (vedi `DirTree::resync_dir`).
+#[derive(Debug, Clone)]
+pub struct EntryInfo {
+    pub name: String,
+    pub is_dir: bool,
+    pub own_size: u64,
+    pub mtime: Option<u64>,
+}
+
+/// Cosa è cambiato in un allineamento: serve alla UI per ripulire cronologia e selezione.
+#[derive(Debug, Default, Clone)]
+pub struct Resync {
+    pub changed: bool,
+    /// Tutti gli id usciti dall'albero (sottoalberi inclusi).
+    pub removed: Vec<u32>,
+    /// Cartelle nuove, il cui contenuto non è ancora stato letto.
+    pub new_dirs: Vec<u32>,
 }
 
 /// Albero delle cartelle in un'arena: i nodi si riferiscono tra loro per indice (`u32`).
@@ -180,6 +200,77 @@ impl DirTree {
         true
     }
 
+    /// Id del nodo raggiunto da `path`, che deve stare sotto la radice scansionata.
+    pub fn find_by_path(&self, path: &Path) -> Option<u32> {
+        let relative = path.strip_prefix(Path::new(&self.nodes.first()?.name)).ok()?;
+        let mut current = ROOT_ID;
+        for component in relative.components() {
+            let name = component.as_os_str().to_string_lossy();
+            current = *self.node(current).children.iter().find(|&&child| self.node(child).name == name)?;
+        }
+        Some(current)
+    }
+
+    /// Somma `new - old` a `id` e a tutti i suoi antenati.
+    fn adjust_size(&mut self, id: u32, old: u64, new: u64) {
+        let mut current = id;
+        while current != NO_PARENT {
+            let node = &mut self.nodes[current as usize];
+            node.size = if new >= old { node.size + (new - old) } else { node.size.saturating_sub(old - new) };
+            current = node.parent;
+        }
+    }
+
+    /// Allinea i figli diretti di `id` a `entries` (letti dal disco): toglie quelli spariti,
+    /// aggiunge i nuovi e aggiorna dimensione e data degli esistenti, senza toccare il resto
+    /// dell'albero. Idempotente: ripetuto con le stesse voci non cambia nulla.
+    pub fn resync_dir(&mut self, id: u32, entries: Vec<EntryInfo>) -> Resync {
+        let mut report = Resync::default();
+        let detached = id != ROOT_ID && self.nodes.get(id as usize).is_none_or(|node| node.parent == NO_PARENT);
+        if detached || !self.nodes[id as usize].is_dir {
+            return report;
+        }
+        let existing: HashMap<String, u32> =
+            self.nodes[id as usize].children.iter().map(|&child| (self.nodes[child as usize].name.clone(), child)).collect();
+        let mut seen = std::collections::HashSet::new();
+        for entry in entries {
+            seen.insert(entry.name.clone());
+            match existing.get(&entry.name).copied() {
+                Some(child) if self.nodes[child as usize].is_dir == entry.is_dir => {
+                    let node = &mut self.nodes[child as usize];
+                    let (old_size, old_mtime) = (node.own_size, node.mtime);
+                    node.own_size = entry.own_size;
+                    node.mtime = entry.mtime;
+                    if old_size != entry.own_size || old_mtime != entry.mtime {
+                        report.changed = true;
+                    }
+                    self.adjust_size(child, old_size, entry.own_size);
+                }
+                other => {
+                    if let Some(child) = other {
+                        report.removed.extend(self.subtree_ids(child));
+                        self.remove(child);
+                    }
+                    let new_id = self.nodes.len() as u32;
+                    let node = DirNode::new(entry.name, id, entry.is_dir, entry.own_size).with_mtime(entry.mtime);
+                    self.insert(new_id, node);
+                    if entry.is_dir {
+                        report.new_dirs.push(new_id);
+                    }
+                    report.changed = true;
+                }
+            }
+        }
+        for (name, child) in existing {
+            if !seen.contains(&name) {
+                report.removed.extend(self.subtree_ids(child));
+                self.remove(child);
+                report.changed = true;
+            }
+        }
+        report
+    }
+
     /// Figli ordinati per dimensione decrescente (a parità, per nome).
     pub fn children_by_size(&self, id: u32) -> Vec<u32> {
         let mut children = self.node(id).children.clone();
@@ -271,5 +362,58 @@ mod tests {
         let mut ids = sample().subtree_ids(1);
         ids.sort_unstable();
         assert_eq!(ids, vec![1, 2]);
+    }
+
+    fn entry(name: &str, is_dir: bool, size: u64) -> EntryInfo {
+        EntryInfo { name: name.into(), is_dir, own_size: size, mtime: None }
+    }
+
+    #[test]
+    fn il_percorso_si_risolve_in_un_nodo() {
+        let tree = sample();
+        assert_eq!(tree.find_by_path(Path::new("/radice/a/f1")), Some(2));
+        assert_eq!(tree.find_by_path(Path::new("/radice")), Some(0));
+        assert_eq!(tree.find_by_path(Path::new("/radice/zz")), None);
+        assert_eq!(tree.find_by_path(Path::new("/altro")), None);
+    }
+
+    #[test]
+    fn l_allineamento_aggiunge_toglie_e_ridimensiona() {
+        let mut tree = sample();
+        // a: f1 cresce da 100 a 300, nasce f3 (40); radice: f2 sparisce.
+        let report = tree.resync_dir(1, vec![entry("f1", false, 300), entry("f3", false, 40)]);
+        assert!(report.changed && report.removed.is_empty());
+        assert_eq!(tree.node(1).size, 340);
+        assert_eq!(tree.total_size(), 390);
+        let report = tree.resync_dir(0, vec![entry("a", true, 0)]);
+        assert_eq!(report.removed, vec![3]);
+        assert_eq!(tree.total_size(), 340);
+    }
+
+    #[test]
+    fn l_allineamento_e_idempotente_e_segnala_le_cartelle_nuove() {
+        let mut tree = sample();
+        let entries = vec![entry("a", true, 0), entry("f2", false, 50), entry("nuova", true, 0)];
+        let report = tree.resync_dir(0, entries.clone());
+        assert!(report.changed);
+        assert_eq!(report.new_dirs.len(), 1);
+        assert!(!tree.resync_dir(0, entries).changed);
+    }
+
+    #[test]
+    fn un_file_che_diventa_cartella_sostituisce_il_nodo() {
+        let mut tree = sample();
+        let report = tree.resync_dir(0, vec![entry("a", true, 0), entry("f2", true, 0)]);
+        assert_eq!(report.removed, vec![3]);
+        assert_eq!(report.new_dirs.len(), 1);
+        assert_eq!(tree.total_size(), 100);
+    }
+
+    #[test]
+    fn un_nodo_staccato_non_si_allinea() {
+        let mut tree = sample();
+        tree.remove(1);
+        assert!(!tree.resync_dir(1, vec![entry("x", false, 9)]).changed);
+        assert_eq!(tree.total_size(), 50);
     }
 }

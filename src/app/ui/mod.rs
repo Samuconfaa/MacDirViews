@@ -24,10 +24,14 @@ pub fn show_status_bar(ui: &mut egui::Ui, app: &MacDirViewsApp) {
             let percent = if app.total_size == 0 { 0.0 } else { size as f64 * 100.0 / app.total_size as f64 };
             ui.label(strings::selection_info(name, &fmt_size(size), percent));
         }
-        if app.has_data {
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            if app.has_data {
                 ui.label(format!("Totale: {}", fmt_size(app.total_size)));
-            });
-        }
+            }
+            if let Some(label) = app.live_sync_label() {
+                ui.separator();
+                ui.label(label);
+            }
+        });
     });
 }

@@ -169,3 +169,10 @@ pub fn err_open_settings_failed(detail: &str) -> String {
 pub fn disk_summary(name: &str, used: &str, free: &str, total: &str) -> String {
     format!("{name}: {used} usati · {free} liberi su {total}")
 }
+
+pub const LIVE_ON: &str = "● Live";
+pub const LIVE_POLLING: &str = "● Live (controllo ogni 2 s)";
+
+pub fn err_live_sync_fallback(reason: &str) -> String {
+    format!("Osservazione del disco non disponibile ({reason}): controllo la cartella in vista ogni 2 secondi.")
+}

@@ -16,11 +16,13 @@ use std::collections::HashSet;
 use crate::app::block::{TreeRow, TreemapItem};
 use crate::app::filter::{Analysis, Filters};
 use crate::scanner::tree::{DirTree, ROOT_ID};
+use crate::scanner::sync::SyncReport;
 use crate::scanner::walker::{ScanSummary, SkippedDir};
 use crate::strings;
 use crate::system::deletion::{DeleteMode, DeleteOutcome};
 use crate::system::disk::DiskUsage;
 use crate::system::protection::Volume;
+use crate::system::watcher::LiveWatcher;
 
 /// Risultato che il thread di scansione consegna alla UI (letto con `.take()` in `update`).
 pub enum ScanOutcome {
@@ -140,6 +142,14 @@ pub struct MacDirViewsApp {
     pub disk_result: Arc<Mutex<Option<DiskResult>>>,
     pub is_admin: bool,
     pub show_fda_guide: bool,
+
+    /// Sincronizzazione live: attiva solo a scansione finita (vedi `start_live_sync`).
+    pub live_watcher: Option<LiveWatcher>,
+    pub sync_report: Arc<Mutex<SyncReport>>,
+    /// Cartella in vista, letta dal polling di ripiego.
+    pub watch_focus: Arc<Mutex<std::path::PathBuf>>,
+    /// Contesto egui, per svegliare la UI dal thread dell'osservatore.
+    pub repaint_ctx: Option<eframe::egui::Context>,
 }
 
 impl MacDirViewsApp {
@@ -183,6 +193,10 @@ impl MacDirViewsApp {
             disk_result: Arc::new(Mutex::new(None)),
             is_admin: crate::system::process::is_root(),
             show_fda_guide: false,
+            live_watcher: None,
+            sync_report: Arc::new(Mutex::new(SyncReport::default())),
+            watch_focus: Arc::new(Mutex::new(std::path::PathBuf::new())),
+            repaint_ctx: None,
         }
     }
 
