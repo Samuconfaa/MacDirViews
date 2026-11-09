@@ -76,7 +76,7 @@ const SYSTEM_TREES: &[&str] = &["system", "bin", "sbin", "usr", "windows", "prog
 /// Sottocartelle di sistema che invece sono dell'utente e si possono eliminare.
 const USER_TREES: &[&str] = &["usr/local"];
 
-fn home_dir() -> Option<PathBuf> {
+pub fn home_dir() -> Option<PathBuf> {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
     std::env::var_os(variable).map(PathBuf::from)
 }

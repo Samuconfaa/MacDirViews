@@ -165,6 +165,25 @@ Provata sull'app reale scansionando una cartella temporanea e modificandola da t
 
 ---
 
+## Area: F9 — Junk Cleaner (it-08)
+
+Provato sull'app reale avviata con `HOME` puntato a una Home di prova (scratchpad) con `node_modules`, `target`, cache, log, una cartella vuota e una cartella di documenti; la logica ha test in `scanner/junk.rs`, `app/junk.rs` e `tests/junk.rs`.
+
+| ID | Caso | Precondizione | Azione | Esito atteso | Esito | Note |
+|----|------|---------------|--------|--------------|-------|------|
+| TC-F9-01 | Ricerca | nessuna scansione in corso | "Junk Cleaner…" | elenco con categoria, percorso e dimensione, più grandi prima; documenti e cartella vuota esclusi | ✅ | 4 voci (Rust 4,8 MB, Node 2,9 MB, Cache 1,4 MB, Log 784 KB) |
+| TC-F9-02 | Selezione e totale | elenco | spunta due voci | "Selezionate: 2 — recuperabili 6,2 MB"; nessuna voce preselezionata | ✅ | |
+| TC-F9-03 | Annulla conferma | voci spuntate | "Pulisci selezionati" poi "Annulla" | torna all'elenco con la selezione intatta | ✅ | |
+| TC-F9-04 | Pulizia nel Cestino | come sopra | "Pulisci" poi "Sposta nel Cestino" | voci nel Cestino (non eliminate), totale recuperato mostrato, barra di stato aggiornata | ✅ | `target` e `com.demo.app` in `~/.Trash`; 6,2 MB |
+| TC-F9-05 | Riapertura | dopo la pulizia | riapri il dialog | restano solo le voci non pulite | ✅ | |
+| TC-F9-06 | Nessun residuo | tutte le voci pulite | riapri il dialog | "Nessun residuo trovato." | ✅ | |
+| TC-F9-07 | Disabilitato in scansione | scansione in corso | guarda il pulsante | "Junk Cleaner…" non cliccabile | ✅ | |
+| TC-F9-08 | Marcatori richiesti | `node_modules` senza `package.json`, `target` senza `Cargo.toml` | ricerca | non proposti | ✅ | solo test automatici |
+| TC-F9-09 | Ferma ricerca | ricerca lunga | "Ferma" | elenco parziale con avviso | 🔄 | ricerca su Home di prova troppo rapida; coperto da test di annullamento |
+| TC-F9-10 | Voce non spostabile | permesso negato | pulizia | voce elencata in "Non spostati" con il motivo | 🔄 | non riproducibile senza privilegi; codice e protezioni in test |
+
+---
+
 ## Test di regressione
 
 <!-- Questo elenco cresce ad ogni iterazione.
@@ -189,3 +208,4 @@ Provata sull'app reale scansionando una cartella temporanea e modificandola da t
 | it-05 | 11 (F5/F6) + REG | 11 | 0 | 3 | 🔄: filtri durante scansione, cartelle saltate, doppio click nell'albero; TC-F4-09 ora ✅ |
 | it-06 | 8 (F7) | 5 | 0 | 3 | 🔄: badge Admin (serve root), errore capienza nella UI, ricalcolo dopo eliminazione |
 | it-07 | 7 (F8) + REG | 4 | 0 | 3 | 🔄: cartella in vista eliminata, fallback a polling, eliminazione dell'app con watcher attivo |
+| it-08 | 10 (F9) + REG | 8 | 0 | 2 | 🔄: ferma ricerca, voce non spostabile; regressione su Recovery ✅ |

@@ -1,6 +1,7 @@
 pub mod actions;
 pub mod block;
 pub mod filter;
+pub mod junk;
 pub mod squarify;
 pub mod ui;
 pub mod update;
@@ -150,6 +151,8 @@ pub struct MacDirViewsApp {
     pub watch_focus: Arc<Mutex<std::path::PathBuf>>,
     /// Contesto egui, per svegliare la UI dal thread dell'osservatore.
     pub repaint_ctx: Option<eframe::egui::Context>,
+
+    pub junk: junk::JunkState,
 }
 
 impl MacDirViewsApp {
@@ -197,6 +200,7 @@ impl MacDirViewsApp {
             sync_report: Arc::new(Mutex::new(SyncReport::default())),
             watch_focus: Arc::new(Mutex::new(std::path::PathBuf::new())),
             repaint_ctx: None,
+            junk: junk::JunkState::new(),
         }
     }
 

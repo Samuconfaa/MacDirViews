@@ -176,3 +176,46 @@ pub const LIVE_POLLING: &str = "● Live (controllo ogni 2 s)";
 pub fn err_live_sync_fallback(reason: &str) -> String {
     format!("Osservazione del disco non disponibile ({reason}): controllo la cartella in vista ogni 2 secondi.")
 }
+
+pub const BTN_JUNK: &str = "Junk Cleaner…";
+pub const JUNK_TITLE: &str = "Junk Cleaner";
+pub const JUNK_SEARCHING: &str = "Ricerca di cache e artefatti nella Home…";
+pub const JUNK_EMPTY: &str = "Nessun residuo trovato.";
+pub const JUNK_PARTIAL: &str = "Ricerca interrotta: elenco parziale.";
+pub const JUNK_SELECT_ALL: &str = "Seleziona tutto";
+pub const JUNK_SELECT_NONE: &str = "Deseleziona";
+pub const BTN_JUNK_CLEAN: &str = "Pulisci selezionati";
+pub const BTN_JUNK_CONFIRM: &str = "Sposta nel Cestino";
+pub const JUNK_CLEANING: &str = "Spostamento nel Cestino…";
+pub const ERR_JUNK_PANIC: &str = "La ricerca si è interrotta per un errore interno";
+pub const JUNK_FAILED_HEADER: &str = "Non spostati:";
+
+pub fn junk_category(category: crate::scanner::junk::JunkCategory) -> &'static str {
+    use crate::scanner::junk::JunkCategory::*;
+    match category {
+        UserCache => "Cache",
+        Logs => "Log",
+        XcodeBuild => "Xcode",
+        PackageCache => "Pacchetti",
+        NodeModules => "Node",
+        PythonCache => "Python",
+        RustTarget => "Rust",
+    }
+}
+
+pub fn junk_selected(count: usize, size: &str) -> String {
+    format!("Selezionate: {count} — recuperabili {size}")
+}
+
+pub fn junk_confirm(count: usize, size: &str) -> String {
+    let what = if count == 1 { "1 voce".to_string() } else { format!("{count} voci") };
+    format!("Spostare nel Cestino {what} ({size})? Si possono ripristinare dal Cestino.")
+}
+
+pub fn junk_progress(done: usize, total: usize) -> String {
+    format!("Spostamento nel Cestino: {done} di {total}")
+}
+
+pub fn junk_cleaned(count: usize, size: &str) -> String {
+    format!("Junk Cleaner: {count} voci spostate nel Cestino, recuperati {size}")
+}
