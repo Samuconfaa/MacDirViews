@@ -9,6 +9,7 @@ use crate::app::filter::{analyze, now_secs};
 use crate::app::{
     BreadcrumbEntry, DeleteResult, DiskResult, MacDirViewsApp, PendingDelete, ScanOutcome, Selection, ViewMode,
 };
+use crate::scanner::sync::SyncReport;
 use crate::scanner::tree::{NO_PARENT, ROOT_ID};
 use crate::scanner::walker;
 use crate::strings;
@@ -86,6 +87,7 @@ impl MacDirViewsApp {
         {
             return;
         }
+        self.stop_live_sync();
         self.error_message = None;
         self.cancel_flag.store(false, Ordering::Release);
         self.files_counter.store(0, Ordering::Release);
@@ -172,6 +174,7 @@ impl MacDirViewsApp {
 
     fn set_current_dir(&mut self, id: u32) {
         self.current_dir = id;
+        self.update_watch_focus();
         self.selected = None;
         self.refresh();
     }
@@ -413,6 +416,68 @@ impl MacDirViewsApp {
         }
     }
 
+    /// Ferma l'osservatore: dopo il ritorno non scrive più nell'albero.
+    pub fn stop_live_sync(&mut self) {
+        self.live_watcher = None;
+        *self.sync_report.lock() = SyncReport::default();
+    }
+
+    /// Avvia l'osservazione della radice scansionata (mai durante una scansione).
+    pub fn start_live_sync(&mut self) {
+        let Some(root) = self.scan_root.clone() else { return };
+        self.stop_live_sync();
+        self.update_watch_focus();
+        let ctx = self.repaint_ctx.clone();
+        let wake: std::sync::Arc<dyn Fn() + Send + Sync> = std::sync::Arc::new(move || {
+            if let Some(ctx) = &ctx {
+                ctx.request_repaint();
+            }
+        });
+        let watcher =
+            crate::system::watcher::start(root, self.watch_focus.clone(), self.tree.clone(), self.sync_report.clone(), wake);
+        if let Some(reason) = &watcher.fallback_reason {
+            self.error_message = Some(strings::err_live_sync_fallback(reason));
+        }
+        self.live_watcher = Some(watcher);
+    }
+
+    fn update_watch_focus(&self) {
+        let path = self.tree.lock().path_of(self.current_dir);
+        *self.watch_focus.lock() = path;
+    }
+
+    /// Applica alla UI i cambiamenti già scritti nell'albero dall'osservatore: ripulisce
+    /// cronologia e selezione dai nodi spariti e ridisegna.
+    pub fn collect_sync_report(&mut self) {
+        let report = std::mem::take(&mut *self.sync_report.lock());
+        if !report.changed {
+            return;
+        }
+        if !report.removed.is_empty() {
+            let removed: std::collections::HashSet<u32> = report.removed.into_iter().collect();
+            self.back_stack.retain(|entry| !removed.contains(entry));
+            self.forward_stack.retain(|entry| !removed.contains(entry));
+            self.expanded_tree_nodes.retain(|entry| !removed.contains(entry));
+            if matches!(self.selected, Some(Selection::Node(id)) if removed.contains(&id)) {
+                self.selected = None;
+            }
+            if removed.contains(&self.current_dir) {
+                self.current_dir = ROOT_ID;
+                self.update_watch_focus();
+            }
+        }
+        self.last_analysis = None;
+        self.refresh();
+        if let Some(root) = self.scan_root.clone() {
+            self.refresh_disk_usage(root);
+        }
+    }
+
+    /// Testo dell'indicatore nella barra di stato, se la sincronizzazione live è attiva.
+    pub fn live_sync_label(&self) -> Option<&'static str> {
+        self.live_watcher.as_ref().map(|w| if w.polling { strings::LIVE_POLLING } else { strings::LIVE_ON })
+    }
+
     pub fn update_scanning_status(&mut self) {
         if self.cancel_flag.load(Ordering::Acquire) {
             return;
@@ -432,6 +497,9 @@ impl MacDirViewsApp {
         self.refresh();
         if let Some(root) = self.scan_root.clone() {
             self.refresh_disk_usage(root);
+        }
+        if self.scan_finished {
+            self.start_live_sync();
         }
         match outcome {
             ScanOutcome::Finished(summary) => {
@@ -484,6 +552,22 @@ mod tests {
         assert!(app.forward_stack.is_empty() && !app.back_stack.contains(&1));
         assert_eq!(app.selected, None);
         assert_eq!(app.items.len(), 1);
+    }
+
+    #[test]
+    fn la_sincronizzazione_ripulisce_stato_e_torna_alla_radice_se_la_cartella_sparisce() {
+        let mut app = app_with_tree();
+        app.navigate_to(1);
+        app.navigate_to(2);
+        app.selected = Some(Selection::Node(2));
+        app.tree.lock().remove(1);
+        *app.sync_report.lock() = SyncReport { changed: true, removed: vec![1, 2] };
+        app.collect_sync_report();
+        assert_eq!(app.current_dir, ROOT_ID);
+        assert_eq!(app.selected, None);
+        assert!(app.back_stack.iter().all(|&id| id == ROOT_ID));
+        assert_eq!(app.total_size, 5);
+        assert!(!app.sync_report.lock().changed);
     }
 
     #[test]

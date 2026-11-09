@@ -78,12 +78,12 @@ enum Message {
 const SHARDS: usize = 64;
 
 /// Insieme degli inode già contati, diviso in shard per ridurre la contesa tra i worker.
-struct InodeSet {
+pub(crate) struct InodeSet {
     shards: Vec<Mutex<HashSet<(u64, u64)>>>,
 }
 
 impl InodeSet {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         Self { shards: (0..SHARDS).map(|_| Mutex::new(HashSet::new())).collect() }
     }
 
@@ -105,7 +105,7 @@ struct Shared<'a> {
 /// Dimensione reale su disco (`blocks * 512`), come `du`. Un file con più hard link è contato
 /// solo la prima volta; i file con `nlink == 1` non toccano mai l'insieme degli inode.
 #[cfg(unix)]
-fn file_size(metadata: &Metadata, seen: &InodeSet) -> u64 {
+pub(crate) fn file_size(metadata: &Metadata, seen: &InodeSet) -> u64 {
     use std::os::unix::fs::MetadataExt;
     if metadata.nlink() > 1 && !seen.insert(metadata.dev(), metadata.ino()) {
         return 0;
@@ -114,23 +114,23 @@ fn file_size(metadata: &Metadata, seen: &InodeSet) -> u64 {
 }
 
 #[cfg(not(unix))]
-fn file_size(metadata: &Metadata, _seen: &InodeSet) -> u64 {
+pub(crate) fn file_size(metadata: &Metadata, _seen: &InodeSet) -> u64 {
     metadata.len()
 }
 
 #[cfg(unix)]
-fn dir_size(metadata: &Metadata) -> u64 {
+pub(crate) fn dir_size(metadata: &Metadata) -> u64 {
     use std::os::unix::fs::MetadataExt;
     metadata.blocks() * 512
 }
 
 #[cfg(not(unix))]
-fn dir_size(_metadata: &Metadata) -> u64 {
+pub(crate) fn dir_size(_metadata: &Metadata) -> u64 {
     0
 }
 
 /// Data di modifica in secondi dall'epoca Unix, se il filesystem la fornisce.
-fn mtime_secs(metadata: &Metadata) -> Option<u64> {
+pub(crate) fn mtime_secs(metadata: &Metadata) -> Option<u64> {
     let elapsed = metadata.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
     Some(elapsed.as_secs())
 }

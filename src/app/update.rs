@@ -25,6 +25,9 @@ impl MacDirViewsApp {
 
 impl eframe::App for MacDirViewsApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if self.repaint_ctx.is_none() {
+            self.repaint_ctx = Some(ctx.clone());
+        }
         self.init_disk_once();
         self.handle_dropped_files(ctx);
         self.collect_scan_outcome();
@@ -34,6 +37,7 @@ impl eframe::App for MacDirViewsApp {
             ctx.request_repaint_after(REPAINT_INTERVAL);
         }
 
+        self.collect_sync_report();
         self.collect_disk_result();
         self.collect_delete_result();
         if self.is_deleting() {
@@ -57,6 +61,7 @@ impl eframe::App for MacDirViewsApp {
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        self.stop_live_sync();
         self.cancel_flag.store(true, std::sync::atomic::Ordering::Release);
     }
 }
