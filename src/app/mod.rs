@@ -19,6 +19,8 @@ use crate::scanner::tree::{DirTree, ROOT_ID};
 use crate::scanner::walker::{ScanSummary, SkippedDir};
 use crate::strings;
 use crate::system::deletion::{DeleteMode, DeleteOutcome};
+use crate::system::disk::DiskUsage;
+use crate::system::protection::Volume;
 
 /// Risultato che il thread di scansione consegna alla UI (letto con `.take()` in `update`).
 pub enum ScanOutcome {
@@ -50,6 +52,13 @@ pub struct PendingDelete {
 pub struct DeleteResult {
     pub pending: PendingDelete,
     pub outcome: Result<DeleteOutcome, String>,
+}
+
+/// Capienza e volumi calcolati nel thread del disco, con il percorso a cui si riferiscono.
+pub struct DiskResult {
+    pub path: std::path::PathBuf,
+    pub usage: Result<DiskUsage, String>,
+    pub volumes: Vec<Volume>,
 }
 
 /// Modalità della vista centrale.
@@ -122,6 +131,15 @@ pub struct MacDirViewsApp {
     pub pending_delete: Option<PendingDelete>,
     pub deleting: Arc<AtomicBool>,
     pub delete_result: Arc<Mutex<Option<DeleteResult>>>,
+
+    /// Percorso di cui si mostra la capienza; un risultato per un altro percorso è scartato.
+    pub disk_target: std::path::PathBuf,
+    pub disk_usage: Option<DiskUsage>,
+    pub disk_error: Option<String>,
+    pub volumes: Vec<Volume>,
+    pub disk_result: Arc<Mutex<Option<DiskResult>>>,
+    pub is_admin: bool,
+    pub show_fda_guide: bool,
 }
 
 impl MacDirViewsApp {
@@ -158,6 +176,13 @@ impl MacDirViewsApp {
             pending_delete: None,
             deleting: Arc::new(AtomicBool::new(false)),
             delete_result: Arc::new(Mutex::new(None)),
+            disk_target: std::path::PathBuf::new(),
+            disk_usage: None,
+            disk_error: None,
+            volumes: Vec::new(),
+            disk_result: Arc::new(Mutex::new(None)),
+            is_admin: crate::system::process::is_root(),
+            show_fda_guide: false,
         }
     }
 

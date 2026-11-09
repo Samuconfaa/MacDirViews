@@ -13,6 +13,62 @@ pub fn is_scan_skipped(path: &Path) -> bool {
     SKIPPED_PATHS.iter().any(|skipped| path == Path::new(skipped))
 }
 
+/// Un volume selezionabile: nome da mostrare e punto di montaggio.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Volume {
+    pub name: String,
+    pub path: PathBuf,
+}
+
+/// Radice del volume di sistema.
+pub fn system_root_path() -> PathBuf {
+    PathBuf::from(if cfg!(windows) { "C:\\" } else { "/" })
+}
+
+fn system_volume_name() -> &'static str {
+    if cfg!(target_os = "macos") {
+        "Macintosh HD"
+    } else {
+        "Sistema"
+    }
+}
+
+/// Volumi disponibili: quello di sistema più i montaggi in `/Volumes` (macOS). Il collegamento
+/// simbolico verso `/` che macOS crea in `/Volumes` non è un volume a sé e viene scartato.
+pub fn list_volumes() -> Vec<Volume> {
+    let root = system_root_path();
+    let mut volumes = vec![Volume { name: system_volume_name().to_string(), path: root.clone() }];
+    if cfg!(target_os = "macos") {
+        volumes.extend(mounted_volumes(Path::new("/Volumes"), &root));
+    }
+    volumes
+}
+
+fn mounted_volumes(mount_dir: &Path, root: &Path) -> Vec<Volume> {
+    let Ok(entries) = std::fs::read_dir(mount_dir) else { return Vec::new() };
+    let mut found: Vec<Volume> = entries
+        .flatten()
+        .filter_map(|entry| {
+            let path = entry.path();
+            let resolved = std::fs::canonicalize(&path).ok()?;
+            if resolved == root || !resolved.is_dir() {
+                return None;
+            }
+            Some(Volume { name: entry.file_name().to_string_lossy().into_owned(), path })
+        })
+        .collect();
+    found.sort_by_key(|volume| volume.name.to_lowercase());
+    found
+}
+
+/// Il volume che contiene `path`: quello con il punto di montaggio più lungo.
+pub fn volume_for<'a>(volumes: &'a [Volume], path: &Path) -> Option<&'a Volume> {
+    volumes
+        .iter()
+        .filter(|volume| path.starts_with(&volume.path))
+        .max_by_key(|volume| volume.path.components().count())
+}
+
 /// Cartelle di sistema il cui contenuto non si elimina mai (confronto senza distinguere maiuscole,
 /// perché i volumi macOS e Windows di solito non le distinguono).
 const SYSTEM_TREES: &[&str] = &["system", "bin", "sbin", "usr", "windows", "program files", "program files (x86)"];
@@ -120,5 +176,38 @@ mod tests {
         assert!(forbidden_with_home(Path::new("/system/Library"), Some(home)));
         assert!(forbidden_with_home(Path::new("relativo/file"), Some(home)));
         assert!(forbidden_with_home(Path::new("/tmp/../System"), Some(home)));
+    }
+
+    #[test]
+    fn il_volume_di_sistema_e_macintosh_hd_su_macos() {
+        let volumes = list_volumes();
+        assert_eq!(volumes[0].path, system_root_path());
+        if cfg!(target_os = "macos") {
+            assert_eq!(volumes[0].name, "Macintosh HD");
+        }
+    }
+
+    #[test]
+    fn il_volume_piu_specifico_vince() {
+        let volumes = vec![
+            Volume { name: "Sistema".into(), path: PathBuf::from("/") },
+            Volume { name: "T7".into(), path: PathBuf::from("/Volumes/T7") },
+        ];
+        assert_eq!(volume_for(&volumes, Path::new("/Users/a")).unwrap().name, "Sistema");
+        assert_eq!(volume_for(&volumes, Path::new("/Volumes/T7/Dev")).unwrap().name, "T7");
+        assert_eq!(volume_for(&volumes, Path::new("/Volumes/T7bis")).unwrap().name, "Sistema");
+    }
+
+    #[test]
+    fn i_collegamenti_alla_radice_non_sono_volumi() {
+        let dir = std::env::temp_dir().join(format!("mdv-vol-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("Disco")).unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink("/", dir.join("Sistema")).unwrap();
+        let found = mounted_volumes(&dir, Path::new("/"));
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].name, "Disco");
     }
 }

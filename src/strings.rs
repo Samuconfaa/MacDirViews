@@ -141,3 +141,31 @@ pub fn panel_skipped(count: usize) -> String {
 pub fn filter_matches(count: usize) -> String {
     format!("{count} file corrispondono ai filtri")
 }
+
+pub const MENU_VOLUMES: &str = "Volumi";
+pub const MENU_NO_VOLUMES: &str = "Nessun volume disponibile";
+pub const BADGE_ADMIN: &str = "Admin";
+pub const BADGE_ADMIN_HINT: &str = "L'app gira con privilegi di amministratore";
+pub const BTN_FDA_GUIDE: &str = "Accesso completo al disco…";
+pub const FDA_TITLE: &str = "Accesso completo al disco";
+pub const FDA_INTRO: &str = "Per leggere cartelle protette (Library, Mail, Foto…) macOS richiede l'Accesso completo al disco. Senza, queste cartelle risultano saltate.";
+pub const FDA_STEPS: [&str; 4] = [
+    "1. Apri le Impostazioni di Sistema con il pulsante qui sotto.",
+    "2. Vai in Privacy e sicurezza › Accesso completo al disco.",
+    "3. Attiva MacDirViews (o l'app da cui lo avvii, es. Terminale).",
+    "4. Chiudi e riapri MacDirViews, poi rilancia la scansione.",
+];
+pub const BTN_OPEN_SETTINGS: &str = "Apri Impostazioni di Sistema";
+pub const BTN_CLOSE: &str = "Chiudi";
+
+pub fn err_disk_unreadable(path: &str) -> String {
+    format!("Impossibile leggere la capienza del disco per {path}.")
+}
+
+pub fn err_open_settings_failed(detail: &str) -> String {
+    format!("Impossibile aprire le Impostazioni di Sistema: {detail}")
+}
+
+pub fn disk_summary(name: &str, used: &str, free: &str, total: &str) -> String {
+    format!("{name}: {used} usati · {free} liberi su {total}")
+}

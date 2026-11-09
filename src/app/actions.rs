@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use crate::app::block::{build_items, build_tree_rows};
 use crate::app::filter::{analyze, now_secs};
 use crate::app::{
-    BreadcrumbEntry, DeleteResult, MacDirViewsApp, PendingDelete, ScanOutcome, Selection, ViewMode,
+    BreadcrumbEntry, DeleteResult, DiskResult, MacDirViewsApp, PendingDelete, ScanOutcome, Selection, ViewMode,
 };
 use crate::scanner::tree::{NO_PARENT, ROOT_ID};
 use crate::scanner::walker;
@@ -52,11 +52,6 @@ fn home_dir() -> Option<PathBuf> {
     std::env::var_os(variable).map(PathBuf::from)
 }
 
-#[cfg(windows)]
-const SYSTEM_ROOT: &str = "C:\\";
-#[cfg(not(windows))]
-const SYSTEM_ROOT: &str = "/";
-
 /// Durante la scansione, con filtri attivi, l'analisi si ricalcola al massimo con questo intervallo.
 const ANALYSIS_INTERVAL: Duration = Duration::from_secs(1);
 
@@ -69,7 +64,7 @@ impl MacDirViewsApp {
     }
 
     pub fn start_scan_all(&mut self) {
-        self.path_input = SYSTEM_ROOT.to_string();
+        self.path_input = protection::system_root_path().display().to_string();
         self.start_scan_from_input();
     }
 
@@ -112,6 +107,7 @@ impl MacDirViewsApp {
         self.breadcrumb.clear();
         self.scan_started = Some(Instant::now());
         self.scan_root = Some(root.clone());
+        self.refresh_disk_usage(root.clone());
         self.status = strings::scanning(0, 0.0);
 
         let scanning = self.scanning.clone();
@@ -361,6 +357,9 @@ impl MacDirViewsApp {
         self.last_analysis = None;
         self.selected = None;
         self.refresh();
+        if let Some(root) = self.scan_root.clone() {
+            self.refresh_disk_usage(root);
+        }
     }
 
     /// Mostra l'elemento selezionato nel Finder; un errore finisce nel messaggio in alto.
@@ -368,6 +367,49 @@ impl MacDirViewsApp {
         let Some(path) = self.selected_path() else { return };
         if let Err(detail) = finder::reveal_in_file_manager(&path) {
             self.error_message = Some(strings::err_reveal_failed(&detail));
+        }
+    }
+
+    /// Calcola capienza e volumi in un thread: `statvfs` su un volume lento non deve bloccare la UI.
+    pub fn refresh_disk_usage(&mut self, path: PathBuf) {
+        self.disk_target = path.clone();
+        let slot = self.disk_result.clone();
+        std::thread::spawn(move || {
+            let usage = crate::system::disk::disk_usage(&path);
+            let volumes = protection::list_volumes();
+            *slot.lock() = Some(DiskResult { path, usage, volumes });
+        });
+    }
+
+    /// Ritira il risultato del thread del disco; se riguarda un percorso ormai cambiato lo scarta.
+    pub fn collect_disk_result(&mut self) {
+        let Some(DiskResult { path, usage, volumes }) = self.disk_result.lock().take() else { return };
+        self.volumes = volumes;
+        if path != self.disk_target {
+            return;
+        }
+        match usage {
+            Ok(usage) => {
+                self.disk_usage = Some(usage);
+                self.disk_error = None;
+            }
+            Err(message) => {
+                eprintln!("{message}");
+                self.disk_usage = None;
+                self.disk_error = Some(message);
+            }
+        }
+    }
+
+    /// Sceglie un volume dal menu: il campo percorso si riempie e la scansione parte.
+    pub fn scan_volume(&mut self, path: PathBuf) {
+        self.path_input = path.display().to_string();
+        self.start_scan_from_input();
+    }
+
+    pub fn open_fda_settings(&mut self) {
+        if let Err(detail) = crate::system::process::open_full_disk_access_settings() {
+            self.error_message = Some(strings::err_open_settings_failed(&detail));
         }
     }
 
@@ -388,6 +430,9 @@ impl MacDirViewsApp {
         self.scan_finished = matches!(&outcome, ScanOutcome::Finished(summary) if !summary.cancelled);
         self.last_analysis = None;
         self.refresh();
+        if let Some(root) = self.scan_root.clone() {
+            self.refresh_disk_usage(root);
+        }
         match outcome {
             ScanOutcome::Finished(summary) => {
                 self.skipped = summary.skipped.clone();
@@ -552,5 +597,34 @@ mod tests {
     fn una_cartella_esistente_e_accettata() {
         let dir = std::env::temp_dir();
         assert_eq!(resolve_scan_path(&dir.display().to_string()), Ok(dir));
+    }
+
+    #[test]
+    fn un_risultato_disco_per_un_percorso_vecchio_e_scartato() {
+        use crate::app::DiskResult;
+        use crate::system::disk::DiskUsage;
+        let mut app = MacDirViewsApp::new();
+        app.disk_target = PathBuf::from("/nuovo");
+        let usage = Ok(DiskUsage { total: 10, free: 4 });
+        *app.disk_result.lock() = Some(DiskResult { path: PathBuf::from("/vecchio"), usage, volumes: vec![] });
+        app.collect_disk_result();
+        assert!(app.disk_usage.is_none());
+
+        let usage = Ok(DiskUsage { total: 10, free: 4 });
+        *app.disk_result.lock() = Some(DiskResult { path: PathBuf::from("/nuovo"), usage, volumes: vec![] });
+        app.collect_disk_result();
+        assert_eq!(app.disk_usage.map(|u| u.used()), Some(6));
+    }
+
+    #[test]
+    fn un_errore_disco_nasconde_la_barra_e_lo_comunica() {
+        use crate::app::DiskResult;
+        let mut app = MacDirViewsApp::new();
+        app.disk_target = PathBuf::from("/x");
+        *app.disk_result.lock() =
+            Some(DiskResult { path: PathBuf::from("/x"), usage: Err("errore".into()), volumes: vec![] });
+        app.collect_disk_result();
+        assert!(app.disk_usage.is_none());
+        assert_eq!(app.disk_error.as_deref(), Some("errore"));
     }
 }
