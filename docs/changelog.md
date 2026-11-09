@@ -17,6 +17,10 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
      Quando si fa un rilascio, questa sezione diventa la nuova versione
      e viene creata una nuova sezione [Non rilasciato] vuota. -->
 
+---
+
+## [0.1.0] — 2026-11-09
+
 ### Corretto
 - Lo stop della scansione è controllato anche mentre si legge una cartella con moltissime voci
 
