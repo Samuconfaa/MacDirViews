@@ -36,6 +36,14 @@ windows-sys = { version = "0.59", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+[package.metadata.bundle]
+name = "MacDirViews"
+identifier = "dev.confa.macdirviews"
+icon = ["assets/icon.icns"]
+category = "public.app-category.utilities"
+short_description = "Visualizzatore di spazio disco"
+long_description = "Visualizzatore di spazio disco con treemap, Junk Cleaner e Duplicate Finder."
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
