@@ -2,8 +2,10 @@ use std::path::{Component, Path, PathBuf};
 
 /// Cartelle che la scansione non attraversa: file system virtuali o altri volumi montati,
 /// dove la lettura è inutile o genera conteggi doppi.
-#[cfg(unix)]
+#[cfg(target_os = "macos")]
 const SKIPPED_PATHS: &[&str] = &["/dev", "/proc", "/sys", "/System/Volumes", "/Volumes"];
+#[cfg(all(unix, not(target_os = "macos")))]
+const SKIPPED_PATHS: &[&str] = &["/dev", "/proc", "/sys", "/run", "/media", "/mnt", "/snap"];
 #[cfg(not(unix))]
 const SKIPPED_PATHS: &[&str] = &[];
 
@@ -41,7 +43,8 @@ fn system_volume_name() -> &'static str {
     }
 }
 
-/// Volumi disponibili: quello di sistema più i montaggi in `/Volumes` (macOS). Il collegamento
+/// Volumi disponibili: quello di sistema più i montaggi in `/Volumes` (macOS) o nelle cartelle
+/// dei file manager (Linux). Il collegamento
 /// simbolico verso `/` che macOS crea in `/Volumes` non è un volume a sé e viene scartato.
 pub fn list_volumes() -> Vec<Volume> {
     let root = system_root_path();
@@ -49,11 +52,42 @@ pub fn list_volumes() -> Vec<Volume> {
     if cfg!(target_os = "macos") {
         volumes.extend(mounted_volumes(Path::new("/Volumes"), &root));
     }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    volumes.extend(linux_volumes(&root));
     #[cfg(windows)]
     {
         volumes = windows_drives();
     }
     volumes
+}
+
+/// Cartelle in cui i file manager Linux montano i dischi rimovibili, più `/mnt`.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn linux_mount_dirs(user: Option<&str>) -> Vec<PathBuf> {
+    let mut dirs = Vec::new();
+    if let Some(user) = user.filter(|user| !user.is_empty() && !user.contains('/')) {
+        dirs.push(PathBuf::from("/media").join(user));
+        dirs.push(PathBuf::from("/run/media").join(user));
+    }
+    dirs.push(PathBuf::from("/mnt"));
+    dirs
+}
+
+/// Volumi montati su Linux: solo quelli su un dispositivo diverso dalla radice, così le cartelle
+/// vuote di `/mnt` non compaiono come dischi.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn linux_volumes(root: &Path) -> Vec<Volume> {
+    use std::os::unix::fs::MetadataExt;
+
+    let Ok(root_device) = std::fs::metadata(root).map(|metadata| metadata.dev()) else { return Vec::new() };
+    let user = std::env::var("USER").ok().or_else(|| {
+        home_dir().and_then(|home| home.file_name().map(|name| name.to_string_lossy().into_owned()))
+    });
+    linux_mount_dirs(user.as_deref())
+        .iter()
+        .flat_map(|dir| mounted_volumes(dir, root))
+        .filter(|volume| std::fs::metadata(&volume.path).is_ok_and(|metadata| metadata.dev() != root_device))
+        .collect()
 }
 
 /// Unità fisse e rimovibili (`C:\`, `D:\`…), con l'etichetta del volume se esiste.
@@ -130,10 +164,25 @@ pub fn volume_for<'a>(volumes: &'a [Volume], path: &Path) -> Option<&'a Volume> 
 
 /// Cartelle di sistema il cui contenuto non si elimina mai (confronto senza distinguere maiuscole,
 /// perché i volumi macOS e Windows di solito non le distinguono).
+#[cfg(not(target_os = "linux"))]
 const SYSTEM_TREES: &[&str] = &["system", "bin", "sbin", "usr", "windows", "program files", "program files (x86)"];
+#[cfg(target_os = "linux")]
+const SYSTEM_TREES: &[&str] = &[
+    "bin", "sbin", "usr", "etc", "lib", "lib32", "lib64", "libx32", "boot", "var", "opt", "root", "srv", "run",
+    "dev", "proc", "sys", "snap",
+];
 
 /// Sottocartelle di sistema che invece sono dell'utente e si possono eliminare.
+#[cfg(not(target_os = "linux"))]
 const USER_TREES: &[&str] = &["usr/local"];
+#[cfg(target_os = "linux")]
+const USER_TREES: &[&str] = &["usr/local", "var/tmp"];
+
+/// Cartella che contiene le Home degli utenti (i suoi figli diretti non si eliminano).
+#[cfg(target_os = "linux")]
+const USERS_DIR: &str = "home";
+#[cfg(not(target_os = "linux"))]
+const USERS_DIR: &str = "users";
 
 pub fn home_dir() -> Option<PathBuf> {
     let variable = if cfg!(windows) { "USERPROFILE" } else { "HOME" };
@@ -164,7 +213,7 @@ fn forbidden_with_home(path: &Path, home: Option<&Path>) -> bool {
     if parts.len() <= 1 {
         return true;
     }
-    if parts[0] == "users" && parts.len() == 2 {
+    if parts[0] == USERS_DIR && parts.len() == 2 {
         return true;
     }
     let joined = parts.join("/");
@@ -178,12 +227,12 @@ fn forbidden_with_home(path: &Path, home: Option<&Path>) -> bool {
             // Home o antenato della Home: i primi componenti di `home` coincidono con `path`.
             home_parts.len() >= parts.len() && home_parts[..parts.len()] == parts[..]
         }
-        // Senza Home nota ogni percorso sotto `/Users` resta protetto.
-        None => parts[0] == "users",
+        // Senza Home nota ogni percorso sotto la cartella delle Home resta protetto.
+        None => parts[0] == USERS_DIR,
     }
 }
 
-#[cfg(all(test, unix))]
+#[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
 
@@ -237,8 +286,14 @@ mod tests {
         assert!(forbidden_with_home(Path::new("/tmp/../System"), Some(home)));
     }
 
+}
+
+#[cfg(all(test, unix))]
+mod unix_tests {
+    use super::*;
+
     #[test]
-    fn il_volume_di_sistema_e_macintosh_hd_su_macos() {
+    fn il_volume_di_sistema_e_il_primo() {
         let volumes = list_volumes();
         assert_eq!(volumes[0].path, system_root_path());
         if cfg!(target_os = "macos") {
@@ -268,6 +323,63 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].name, "Disco");
+    }
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod linux_tests {
+    use super::*;
+
+    const HOME: &str = "/home/mario";
+
+    fn forbidden(path: &str) -> bool {
+        forbidden_with_home(Path::new(path), Some(Path::new(HOME)))
+    }
+
+    #[test]
+    fn salta_i_file_system_virtuali_e_i_volumi_montati() {
+        for path in ["/dev", "/proc", "/sys", "/run", "/media", "/mnt", "/snap"] {
+            assert!(is_scan_skipped(Path::new(path)), "{path}");
+        }
+        assert!(!is_scan_skipped(Path::new("/home")));
+        assert!(!is_scan_skipped(Path::new("/mnt/dati")));
+    }
+
+    #[test]
+    fn alberi_di_sistema_linux_vietati() {
+        for path in [
+            "/", "/etc", "/etc/passwd", "/var/lib/dpkg", "/boot/vmlinuz", "/lib/x86_64-linux-gnu/a.so", "/lib64/ld.so",
+            "/usr/bin/ls", "/bin/sh", "/sbin/init", "/opt/app", "/root/.ssh", "/proc/1", "/snap/core", "/home", "/home/luigi",
+        ] {
+            assert!(forbidden(path), "{path}");
+        }
+    }
+
+    #[test]
+    fn percorsi_dell_utente_eliminabili_su_linux() {
+        for path in ["/home/mario/Scaricati/a.zip", "/usr/local/lib/x", "/var/tmp/prova", "/tmp/prova/file", "/mnt/dati/x"] {
+            assert!(!forbidden(path), "{path}");
+        }
+        assert!(forbidden("/home/mario"));
+    }
+
+    #[test]
+    fn senza_home_noto_resta_protetto_tutto_sotto_home() {
+        assert!(forbidden_with_home(Path::new("/home/mario/x"), None));
+        assert!(!forbidden_with_home(Path::new("/mnt/dati/x"), None));
+    }
+
+    #[test]
+    fn cartelle_di_montaggio_dei_file_manager() {
+        let dirs = linux_mount_dirs(Some("mario"));
+        assert_eq!(dirs, [PathBuf::from("/media/mario"), PathBuf::from("/run/media/mario"), PathBuf::from("/mnt")]);
+        assert_eq!(linux_mount_dirs(None), [PathBuf::from("/mnt")]);
+        assert_eq!(linux_mount_dirs(Some("../x/y")), [PathBuf::from("/mnt")]);
+    }
+
+    #[test]
+    fn il_volume_di_sistema_si_chiama_sistema() {
+        assert_eq!(list_volumes()[0].name, "Sistema");
     }
 }
 

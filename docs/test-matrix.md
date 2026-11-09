@@ -247,6 +247,26 @@ Provati sull'app reale (build release in un `.app` temporaneo) con una cartella 
 | TC-F12-16 | Potatura a 5 scansioni | più di 5 salvataggi della stessa radice | salva 7 volte | restano le 5 più recenti | ✅ | solo test automatici |
 | TC-F12-17 | Elenco oltre 500 righe | confronto con più di 500 differenze | apri il risultato | prime 500 per |delta| con avviso e totale | 🔄 | logica semplice, non provata su dati reali |
 
+## Area: F13 — Supporto Linux (it-12)
+
+Nessuna macchina né display Linux: compilazione, clippy e test girano in un container (`rust:1`, Linux aarch64, utente root). La GUI su Linux non è provata. Le regressioni macOS sono state provate sull'app reale.
+
+| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
+|----|-------------|---------------|-------|------------------|-------|------|
+| TC-F13-01 | Compilazione e clippy Linux | target `x86_64-unknown-linux-gnu` | `cargo check`/`clippy --all-targets` | nessun errore né warning | ✅ | anche in container nativo Linux |
+| TC-F13-02 | Test unitari e di integrazione su Linux | container Linux | `cargo test` | tutti ok (109 unitari + integrazione) | ✅ | un test dipendente da `USER` corretto |
+| TC-F13-03 | Alberi di sistema protetti | Linux | `/etc`, `/var/lib`, `/boot`, `/lib64`, `/opt`, `/root`, `/home`, `/home/altro` | eliminazione vietata | ✅ | solo test automatici |
+| TC-F13-04 | Percorsi dell'utente eliminabili | Linux | `/home/<utente>/x`, `/usr/local/x`, `/var/tmp/x`, `/mnt/dati/x` | consentita | ✅ | solo test automatici |
+| TC-F13-05 | Cartelle saltate nella scansione di `/` | Linux | `/proc`, `/sys`, `/dev`, `/run`, `/media`, `/mnt`, `/snap` | non attraversate, la radice scelta sì | ✅ | solo test automatici |
+| TC-F13-06 | Cartelle di montaggio | Linux | utente `mario` | `/media/mario`, `/run/media/mario`, `/mnt` | ✅ | solo test automatici |
+| TC-F13-07 | Junk Cleaner con `~/.cache` | Home di prova | scansione junk | `.cache/*` cache utente, `pip`/`yarn` pacchetti, nessun doppio conteggio, `snap` ignorato | ✅ | solo test automatici (container Linux) |
+| TC-F13-08 | Elenco dischi montati reali | desktop Linux con chiavetta | menu Volumi | Sistema + chiavetta | 🔄 | nessun desktop Linux |
+| TC-F13-09 | Apri nel file manager | desktop Linux | menu contestuale | cartella aperta con `xdg-open`; errore in italiano se manca | 🔄 | nessun desktop Linux |
+| TC-F13-10 | Cestino freedesktop | desktop Linux | Sposta nel Cestino | elemento in `~/.local/share/Trash` | 🔄 | nessun desktop Linux |
+| TC-F13-11 | Avvio e scansione della GUI (X11/Wayland) | desktop Linux | avvia, scansiona | treemap come su macOS | 🔄 | nessun desktop Linux |
+| TC-F13-12 | macOS: "Apri nel Finder" invariato, nessun processo zombie | app macOS reale | clic destro → Apri nel Finder | finestra Finder sulla cartella, nessun errore, nessuno zombie | ✅ | |
+| TC-F13-13 | macOS: Volumi e Junk Cleaner invariati | app macOS reale | menu Volumi, Junk Cleaner | Macintosh HD, Recovery, Samsung T7; elenco con cache (incluso `~/.cache`) | ✅ | nulla eliminato |
+
 ---
 
 ## Test di regressione
@@ -277,3 +297,4 @@ Provati sull'app reale (build release in un `.app` temporaneo) con una cartella 
 | it-09 | 12 (F10) + REG | 10 | 0 | 2 | 🔄: ferma ricerca, file non leggibile; regressione: scansione, treemap e sync live ✅ |
 | it-10 | 10 (F11) + REG | 1 | 0 | 9 | 🔄: tutto il comportamento Windows (nessuna macchina); regressione macOS: avvio, capienza disco, Volumi, scansione, duplicati (nascosti esclusi) ✅ |
 | it-11 | 17 (F12) + REG | 15 | 0 | 2 | 🔄: export su volume pieno, elenco oltre 500 righe; regressione: avvio, scansione, treemap, filtri e barra disco ✅; non rieseguiti Junk Cleaner, eliminazione, duplicati e sync live (codice non toccato) |
+| it-12 | 13 (F13) + REG | 9 | 0 | 4 | 🔄: dischi montati reali, `xdg-open`, Cestino freedesktop, GUI su Linux (nessun desktop); test Linux in container; regressione macOS: avvio, scansione, treemap, Volumi, Junk Cleaner, Apri nel Finder ✅ |

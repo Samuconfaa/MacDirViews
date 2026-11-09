@@ -90,7 +90,14 @@ mod tests {
 
     #[test]
     fn is_root_concorda_con_l_utente_corrente() {
-        let expected = std::env::var("USER").map(|user| user == "root").unwrap_or(false);
+        // `USER` non è definita in tutti gli ambienti (es. container): si chiede l'uid a `id`.
+        #[cfg(unix)]
+        let expected = {
+            let output = std::process::Command::new("id").arg("-u").output().expect("comando id");
+            String::from_utf8_lossy(&output.stdout).trim() == "0"
+        };
+        #[cfg(not(unix))]
+        let expected = false;
         assert_eq!(is_root(), expected);
     }
 }

@@ -226,6 +226,7 @@ Nessun co-autore automatico nei commit.
 - **File da creare**: nessuno previsto
 - **File da modificare**: `src/system/{finder,protection,disk,process}.rs`, `src/scanner/junk.rs`
 - **Risultato verificabile**: build, clippy e test passano su Linux; funzioni principali verificate
+- **Esito**: completata il 09/11/2026; build, clippy e test verificati in un container Linux; comportamento sul desktop Linux ancora 🔄 (CI/VM in it-13)
 - **Dipendenze**: Iterazione 10
 
 ### Iterazione 13 — CI, bundle e README
@@ -247,7 +248,7 @@ Nessun co-autore automatico nei commit.
 | RT2 | Contesa sui lock durante scansione/disegno | Media | Alto | batch, copia locale in `refresh()`, nessun lock nel disegno | Aperto |
 | RT3 | Cancellazione di un percorso critico | Bassa | Alto | `is_deletion_forbidden` doppio, Cestino di default, test | Aperto |
 | RT4 | Falsi positivi duplicati | Media | Alto | hash completo, dedup inode, test dedicati | Aperto |
-| RT5 | Nessuna macchina Windows/Linux per verifica manuale | Media | Medio | `cargo check --target`, CI su runner nativi, VM | Aperto |
+| RT5 | Nessuna macchina Windows/Linux per verifica manuale | Media | Medio | `cargo check --target`, container Linux per i test (it-12), CI su runner nativi, VM | Aperto |
 | RT6 | Scope creep | Alta | Medio | scope bloccato in `spec.md` | Aperto |
 | RT7 | Dipendenze aggiunte senza valutazione | Media | Basso | revisione a ogni iterazione | Aperto |
 | RT8 | Formato cache/export (`serde`) non deciso | Media | Basso | decisione esplicita in it-11: formato scritto a mano | Chiuso |
