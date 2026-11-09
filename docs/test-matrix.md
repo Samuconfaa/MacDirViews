@@ -282,6 +282,14 @@ Nessuna macchina né display Linux: compilazione, clippy e test girano in un con
 
 ---
 
+## Area: F15 — Stop della scansione (it-14)
+
+| ID | Caso | Componente | Passi | Risultato atteso | Esito | Note |
+|----|------|-----------|-------|------------------|-------|------|
+| TC-F15-01 | Stop dentro cartella enorme | Scanner | 30 mila file in una cartella, stop dopo 100 file | scansione interrotta, `cancelled`, meno di 30 mila file | ✅ | test automatico; fallisce senza la correzione |
+| TC-F15-02 | Ferma durante la scansione di / | Top bar | Scansiona tutto, Ferma dopo ~2 s | stato pronto subito: «Scansione interrotta (risultato parziale)» | ✅ | app reale, 173 mila file in 2,6 s |
+| TC-F15-03 | Ferma su volume esterno T7 | Top bar | scansione del T7, Ferma | stop immediato | 🔄 | la scansione del T7 finisce in 5 s (cache calda): impossibile premere Ferma a metà; blocco originale non riproducibile |
+
 ## Test di regressione
 
 <!-- Questo elenco cresce ad ogni iterazione.
@@ -312,3 +320,4 @@ Nessuna macchina né display Linux: compilazione, clippy e test girano in un con
 | it-11 | 17 (F12) + REG | 15 | 0 | 2 | 🔄: export su volume pieno, elenco oltre 500 righe; regressione: avvio, scansione, treemap, filtri e barra disco ✅; non rieseguiti Junk Cleaner, eliminazione, duplicati e sync live (codice non toccato) |
 | it-12 | 13 (F13) + REG | 9 | 0 | 4 | 🔄: dischi montati reali, `xdg-open`, Cestino freedesktop, GUI su Linux (nessun desktop); test Linux in container; regressione macOS: avvio, scansione, treemap, Volumi, Junk Cleaner, Apri nel Finder ✅ |
 | it-13 | 6 (F14) + REG | 4 | 0 | 2 | 🔄: icona nel Dock dal vivo, release su tag; CI verde su macOS/Windows/Ubuntu; regressione: avvio, scansione, treemap, filtri dal bundle ✅ |
+| it-14 | 3 (F15) + REG | 2 | 0 | 1 | 🔄: Ferma sul T7 (scansione troppo rapida); regressione: avvio, Volumi, scansione T7 e di /, treemap ✅ |

@@ -239,6 +239,13 @@ Nessun co-autore automatico nei commit.
 - **Dipendenze**: Iterazioni 1–12
 - **Esito**: completata il 09/11/2026; CI verde su tre sistemi, bundle con icona provato; release su tag e icona nel Dock dal vivo ancora 🔄
 
+### Iterazione 14 — Stop immediato della scansione
+
+- **Obiettivo**: «Ferma» interrompe la scansione anche dentro cartelle enormi
+- **Branch**: `iter/14-stop-scansione`
+- **File da modificare**: `src/scanner/walker.rs`, `tests/scansione.rs`
+- **Esito**: completata il 09/11/2026; blocco sul T7 non riproducibile, Ferma sul T7 ancora 🔄
+
 ---
 
 ## Rischi tecnici
