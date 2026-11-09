@@ -207,12 +207,12 @@ errore ignorato con `let _ =` senza motivazione; nessun `unwrap()` su valori che
 
 | Dato | Tecnologia scelta | Motivazione | Ciclo di vita |
 |------|------------------|-------------|--------------|
-| Cache ultima scansione | file nella directory cache di sistema (`dirs`), formato versionato | riapertura rapida, base per il confronto | fino a nuova scansione |
+| Archivio delle ultime 5 scansioni per radice | file `.scan` nella directory cache dell'utente (calcolata da variabili d'ambiente), formato testo versionato scritto a mano | riapertura rapida, base per il confronto | fino a nuova scansione |
 | Report esportati | CSV / JSON scelti dall'utente | consultazione esterna | decisi dall'utente |
 
 - Il formato della cache ha un numero di versione; versione diversa o file corrotto → ignorata con messaggio.
 - Nessun accesso diretto allo storage dalla UI: passa dal controller e dai servizi in `scanner/`.
-- Il formato serializzato (dipendenza `serde` o scrittura manuale) sarà deciso nell'iterazione 11, con approvazione esplicita.
+- Formato: testo `MDVSCAN 1` (intestazione `root`/`created`/`nodes`, una riga per nodo), scrittura su file temporaneo e rinomina. Nessuna dipendenza (`serde` scartato); l'export JSON/CSV è scritto a mano.
 
 ---
 
@@ -272,3 +272,4 @@ L'architettura consente di:
 | 09/11/2026 | Sincronizzazione live: `notify` osserva la radice, un thread aggrega gli eventi (debounce 300 ms, attesa massima 1 s) e `sync_dirs` rilegge solo le cartelle toccate, applicando `DirTree::resync_dir` con lock breve; il watcher si ferma (con join) prima di ogni nuova scansione | niente riscansione, nessun accesso concorrente con lo scanner sugli id dei nodi | riscansione periodica; aggiornamento per singolo evento |
 | 09/11/2026 | Supporto Windows: tutto il codice di piattaforma resta in rami `cfg(windows)` dentro `system/`, `scanner/` e `utils/format.rs`, con utilità Win32 in `system/winutil.rs`; `windows-sys` (solo Windows) per capienza, unità, token UAC, `ShellExecuteW "runas"`, ora locale e identità dei file; lo scanner NON deduplica gli hard link su Windows (servirebbe aprire ogni file), i duplicati sì (solo file ≥ soglia); junction non attraversate perché `FileType::is_dir` di std le tratta come link | nessuna chiamata Win32 fuori da `cfg(windows)`; costo accettabile | aprire ogni file nello scanner; crate `windows` |
 | 09/11/2026 | Duplicate Finder: `find_duplicates` raggruppa per dimensione, esclude gli hard link `(dev, ino)`, scarta con hash parziale (64 KiB) e raggruppa solo con BLAKE3 dell'intero file, letto a blocchi con annullamento; thread std, niente `rayon`/`mmap`; stato in `DuplicatesState` (`DuplicatesPhase`); vincolo "almeno una copia" imposto dalla UI, da `can_clean` e ricontrollato nel thread di pulizia | nessun falso positivo, annullamento fine, nessuna dipendenza oltre `blake3` | feature `rayon`+`mmap` di blake3; confronto byte a byte |
+| 09/11/2026 | Export, archivio e confronto senza `serde`: JSON/CSV scritti a mano, archivio in testo versionato con lettore proprio, directory cache dalle variabili d'ambiente (la dipendenza `dirs`, prevista in piano, non è mai stata aggiunta). Dati da cache in sola lettura (eliminazione bloccata) perché possono non riflettere il disco | zero dipendenze nuove, formato leggibile e verificabile; evitare di cancellare file in base a dati vecchi | `serde` + `serde_json`; archivio binario |
