@@ -87,9 +87,31 @@ Verificata sull'app reale su una cartella temporanea; la logica ha anche test au
 | TC-F4-06 | Symlink non seguito | link a una cartella | elimina il link | sparisce il link, il bersaglio resta | ✅ | test automatico |
 | TC-F4-07 | Elemento già sparito | file rimosso da fuori | elimina | nessun errore, vista aggiornata | ✅ | test automatico (`AlreadyGone`) |
 | TC-F4-08 | Apri nel Finder | elemento selezionato | click destro → Apri nel Finder | Finder si apre con l'elemento | ✅ | Finder aperto su `Utenti` |
-| TC-F4-09 | Click destro nel vuoto o su "altri" | blocco "altri" | click destro | menu non si apre | 🔄 | non provato nella UI: serve una cartella con più di 50 elementi |
+| TC-F4-09 | Click destro nel vuoto o su "altri" | blocco "altri" | click destro | menu non si apre | ✅ | provato in it-05 su cartella con 60 file |
 | TC-F4-10 | Eliminare durante la scansione | scansione in corso | click destro | voci di eliminazione disabilitate | 🔄 | la scansione di `/Users` è finita prima del click; coperto solo dal codice (`can_delete_selected`) |
 | TC-F4-11 | Cronologia dopo eliminazione | cartella eliminata presente in Avanti/Indietro | elimina e premi Avanti | l'id eliminato non è più in cronologia | ✅ | unit test `l_eliminazione_aggiorna_albero_cronologia_e_selezione` |
+
+---
+
+## Area: F5/F6 — Filtri, classifiche, Albero e Split (it-05)
+
+Verifica manuale su una cartella di prova (file di date diverse, una cartella con 60 file); la logica ha anche unit test (`filter.rs`, `block.rs`, `filtri_tests`).
+
+| ID | Descrizione | Precondizioni | Passi | Risultato atteso | Esito | Note |
+|----|-------------|--------------|-------|-----------------|-------|------|
+| TC-F5-01 | Ricerca in tempo reale | scansione completata | scrivi "foto" nel campo Cerca | treemap, albero e classifiche mostrano solo i file corrispondenti; totale invariato | ✅ | |
+| TC-F5-02 | Soglia logaritmica | come sopra | trascina lo slider | etichetta in MB/GB, viste che nascondono i file sotto soglia; a 32,7 MB nessun file | ✅ | limiti 0 e massimo coperti da unit test |
+| TC-F5-03 | Filtro età | file con mtime vecchio e recente | scegli "> 1 anno fa" | restano solo i file vecchi, i recenti spariscono | ✅ | |
+| TC-F5-04 | Nessuna corrispondenza | come sopra | cerca "zzz" | "Nessun elemento corrisponde ai filtri", liste vuote, Resetta attivo | ✅ | |
+| TC-F5-05 | Resetta | filtri attivi | premi Resetta | tutto ripristinato | ✅ | |
+| TC-F5-06 | Top 10 / Top 20 / inutilizzati | scansione completata | leggi il pannello | liste ordinate per dimensione, inutilizzati = file > 1 anno | ✅ | |
+| TC-F5-07 | Click su una classifica | pannello con liste | click su "Foto.png" | si apre la sua cartella, file selezionato nella treemap e nell'albero | ✅ | |
+| TC-F5-08 | Filtri durante la scansione | scansione lunga in corso | scrivi nella ricerca | risultati parziali, aggiornati ogni secondo | 🔄 | scansione di prova finita prima del click; coperto dal codice |
+| TC-F5-09 | Cartelle saltate | volume con cartelle illeggibili | apri "Cartelle saltate" e clicca una voce | elenco con motivo; click apre il Finder | 🔄 | la cartella di prova non ha cartelle saltate (mostra "0") |
+| TC-F6-01 | Vista Albero | scansione completata | seleziona Albero, espandi una cartella | righe ordinate per dimensione con barre proporzionali | ✅ | |
+| TC-F6-02 | Split | scansione completata | seleziona Split | treemap e albero affiancati sulla stessa cartella, selezione condivisa | ✅ | |
+| TC-F6-03 | Menu contestuale nell'albero | albero visibile | click destro su una riga | Apri nel Finder, Cestino, Elimina definitivamente | ✅ | |
+| TC-F6-04 | Doppio click nell'albero | albero visibile | doppio click su una cartella | si entra nella cartella | 🔄 | non provato |
 
 ---
 
@@ -131,3 +153,4 @@ Verificata sull'app reale su una cartella temporanea; la logica ha anche test au
 | Iterazione | Test eseguiti | Superati | Falliti | Saltati | Note |
 |-----------|--------------|---------|---------|---------|------|
 | it-01 | 6 (F1) + REG-01 | 7 | 0 | 0 | verificati anche percorso inesistente, file al posto di cartella e /System |
+| it-05 | 11 (F5/F6) + REG | 11 | 0 | 3 | 🔄: filtri durante scansione, cartelle saltate, doppio click nell'albero; TC-F4-09 ora ✅ |

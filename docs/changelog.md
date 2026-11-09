@@ -27,6 +27,9 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Eliminazione dal menu contestuale (click destro): Sposta nel Cestino, Elimina definitivamente (con casella di conferma) e Apri nel Finder
 - Protezioni: `/`, figli di `/` e `/Users`, cartelle di sistema, Home e antenati non eliminabili, controllo anche nel thread
 - L'albero e il totale si aggiornano dopo l'eliminazione senza riscansione
+- Pannello laterale: ricerca per nome, soglia minima logaritmica, filtro età, Top 10 cartelle, Top 20 file, file inutilizzati e cartelle saltate
+- Viste Albero (nodi espandibili con barre proporzionali) e Split, con selezione condivisa
+- Data di modifica salvata per ogni nodo durante la scansione
 
 ### Modificato
 - App rinominata in MacDirViews
