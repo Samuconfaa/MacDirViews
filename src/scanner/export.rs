@@ -146,9 +146,11 @@ mod tests {
         let (text, count) = render(ExportFormat::Csv);
         assert_eq!(count, 4);
         assert!(text.starts_with("percorso,tipo,dimensione_byte,modificato\n"));
-        assert!(text.contains("\"/radice/a,b\",cartella,100,"));
-        assert!(text.contains("\"/radice/a,b/virgolette\"\"\ne\",file,100,2026-11-09T16:05:45Z"));
-        assert!(text.contains("/radice/città — 日本\t,file,50,\n"));
+        // Il separatore dei percorsi dipende dal sistema.
+        let path = |p: &str| p.replace('/', std::path::MAIN_SEPARATOR_STR);
+        assert!(text.contains(&format!("\"{}\",cartella,100,", path("/radice/a,b"))));
+        assert!(text.contains(&format!("\"{}\",file,100,2026-11-09T16:05:45Z", path("/radice/a,b/virgolette\"\"\ne"))));
+        assert!(text.contains(&format!("{},file,50,\n", path("/radice/città — 日本\t"))));
     }
 
     #[test]
