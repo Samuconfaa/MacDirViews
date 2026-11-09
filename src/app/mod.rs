@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod block;
+pub mod duplicates;
 pub mod filter;
 pub mod junk;
 pub mod squarify;
@@ -153,6 +154,7 @@ pub struct MacDirViewsApp {
     pub repaint_ctx: Option<eframe::egui::Context>,
 
     pub junk: junk::JunkState,
+    pub duplicates: duplicates::DuplicatesState,
 }
 
 impl MacDirViewsApp {
@@ -201,6 +203,7 @@ impl MacDirViewsApp {
             watch_focus: Arc::new(Mutex::new(std::path::PathBuf::new())),
             repaint_ctx: None,
             junk: junk::JunkState::new(),
+            duplicates: duplicates::DuplicatesState::new(),
         }
     }
 

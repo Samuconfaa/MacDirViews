@@ -2,6 +2,7 @@ pub mod central;
 pub mod delete_dialog;
 pub mod fda_guide;
 pub mod folder_menu;
+pub mod duplicates_dialog;
 pub mod junk_dialog;
 pub mod nav_bar;
 pub mod side_panel;

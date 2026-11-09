@@ -85,6 +85,9 @@ fn disk_row(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
         if ui.add_enabled(app.can_open_junk(), egui::Button::new(strings::BTN_JUNK)).clicked() {
             app.open_junk_cleaner();
         }
+        if ui.add_enabled(app.can_open_duplicates(), egui::Button::new(strings::BTN_DUPLICATES)).clicked() {
+            app.open_duplicates();
+        }
         if cfg!(target_os = "macos") && ui.button(strings::BTN_FDA_GUIDE).clicked() {
             app.show_fda_guide = true;
         }

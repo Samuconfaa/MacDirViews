@@ -68,7 +68,7 @@ recente stabile compatibile, verificata con `cargo` al momento dell'aggiunta e r
 | `libc` | ultima stabile | `statvfs`, `geteuid` (unix) | Obbligatoria | API native senza processi esterni | it-06 |
 | `trash` | ultima stabile | Cestino cross-platform | Obbligatoria | niente osascript/PowerShell | it-04 |
 | `notify` | ultima stabile | watcher FSEvents/inotify | Obbligatoria | sync live; debounce scritto a mano | it-07 |
-| `blake3` | 1 (feature `rayon`, `mmap`) | hash dei duplicati | Obbligatoria | veloce, 256 bit | it-09 |
+| `blake3` | 1 (feature predefinite: nessun `rayon`/`mmap`) | hash dei duplicati | Obbligatoria | veloce, 256 bit; thread std e letture a blocchi con annullamento | it-09 |
 | `windows-sys` | ultima stabile | `GetDiskFreeSpaceExW`, elevazione (solo Windows) | Obbligatoria su Windows | API native | it-10 |
 | `serde` + formato | da decidere | cache e export JSON | Da decidere | valutare scrittura manuale vs `serde` + `serde_json` | it-11 (approvazione dedicata) |
 
