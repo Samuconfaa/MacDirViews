@@ -42,7 +42,21 @@ pub fn disk_usage(path: &Path) -> Result<DiskUsage, String> {
     Ok(DiskUsage { total: stats.f_blocks as u64 * block, free: stats.f_bavail as u64 * block })
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+pub fn disk_usage(path: &Path) -> Result<DiskUsage, String> {
+    use windows_sys::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+
+    let wide = crate::system::winutil::to_wide(path.as_os_str());
+    let (mut free, mut total, mut total_free) = (0u64, 0u64, 0u64);
+    // SAFETY: `wide` è terminata da NUL e i tre puntatori riferiscono variabili vive per tutta la chiamata.
+    let ok = unsafe { GetDiskFreeSpaceExW(wide.as_ptr(), &mut free, &mut total, &mut total_free) };
+    if ok == 0 {
+        return Err(crate::strings::err_disk_unreadable(&path.display().to_string()));
+    }
+    Ok(DiskUsage { total, free })
+}
+
+#[cfg(not(any(unix, windows)))]
 pub fn disk_usage(path: &Path) -> Result<DiskUsage, String> {
     Err(crate::strings::err_disk_unreadable(&path.display().to_string()))
 }
@@ -70,6 +84,13 @@ mod tests {
         let usage = disk_usage(&std::env::temp_dir()).expect("statvfs sulla cartella temporanea");
         assert!(usage.total > 0);
         assert!(usage.free <= usage.total);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn la_cartella_temporanea_ha_una_capienza_coerente_windows() {
+        let usage = disk_usage(&std::env::temp_dir()).expect("capienza della cartella temporanea");
+        assert!(usage.total > 0 && usage.free <= usage.total);
     }
 
     #[cfg(unix)]

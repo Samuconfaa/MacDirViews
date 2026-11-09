@@ -406,6 +406,19 @@ impl MacDirViewsApp {
         self.start_scan_from_input();
     }
 
+    /// Windows: rilancia l'app elevata (UAC) e chiude questa istanza solo se il lancio è riuscito.
+    #[cfg(windows)]
+    pub fn restart_as_admin(&mut self) {
+        match crate::system::process::restart_as_admin() {
+            Ok(()) => {
+                if let Some(ctx) = &self.repaint_ctx {
+                    ctx.send_viewport_cmd(eframe::egui::ViewportCommand::Close);
+                }
+            }
+            Err(message) => self.error_message = Some(message),
+        }
+    }
+
     pub fn open_fda_settings(&mut self) {
         if let Err(detail) = crate::system::process::open_full_disk_access_settings() {
             self.error_message = Some(strings::err_open_settings_failed(&detail));

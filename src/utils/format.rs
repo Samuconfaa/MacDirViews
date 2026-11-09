@@ -37,7 +37,28 @@ fn broken_down(secs: u64) -> (i64, u32, u32, u32, u32) {
     (i64::from(tm.tm_year) + 1900, tm.tm_mon as u32 + 1, tm.tm_mday as u32, tm.tm_hour as u32, tm.tm_min as u32)
 }
 
-#[cfg(not(unix))]
+#[cfg(windows)]
+fn broken_down(secs: u64) -> (i64, u32, u32, u32, u32) {
+    use windows_sys::Win32::Foundation::{FILETIME, SYSTEMTIME};
+    use windows_sys::Win32::System::Time::{FileTimeToSystemTime, SystemTimeToTzSpecificLocalTime};
+
+    // Da secondi Unix a intervalli di 100 ns dal 1601.
+    let ticks = (secs + 11_644_473_600) * 10_000_000;
+    let file_time = FILETIME { dwLowDateTime: ticks as u32, dwHighDateTime: (ticks >> 32) as u32 };
+    // SAFETY: strutture locali valide per la chiamata; un fuso nullo indica quello corrente.
+    unsafe {
+        let mut utc: SYSTEMTIME = std::mem::zeroed();
+        let mut local: SYSTEMTIME = std::mem::zeroed();
+        if FileTimeToSystemTime(&file_time, &mut utc) == 0
+            || SystemTimeToTzSpecificLocalTime(std::ptr::null(), &utc, &mut local) == 0
+        {
+            return utc_broken_down(secs);
+        }
+        (i64::from(local.wYear), u32::from(local.wMonth), u32::from(local.wDay), u32::from(local.wHour), u32::from(local.wMinute))
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
 fn broken_down(secs: u64) -> (i64, u32, u32, u32, u32) {
     utc_broken_down(secs)
 }

@@ -145,6 +145,8 @@ pub fn filter_matches(count: usize) -> String {
 pub const MENU_VOLUMES: &str = "Volumi";
 pub const MENU_NO_VOLUMES: &str = "Nessun volume disponibile";
 pub const BADGE_ADMIN: &str = "Admin";
+pub const BTN_RESTART_ADMIN: &str = "Riavvia come amministratore";
+pub const BTN_RESTART_ADMIN_HINT: &str = "Chiude l'app e la riapre con privilegi elevati (UAC). La scansione corrente andrà persa.";
 pub const BADGE_ADMIN_HINT: &str = "L'app gira con privilegi di amministratore";
 pub const BTN_FDA_GUIDE: &str = "Accesso completo al disco…";
 pub const FDA_TITLE: &str = "Accesso completo al disco";
@@ -157,6 +159,11 @@ pub const FDA_STEPS: [&str; 4] = [
 ];
 pub const BTN_OPEN_SETTINGS: &str = "Apri Impostazioni di Sistema";
 pub const BTN_CLOSE: &str = "Chiudi";
+
+#[cfg(windows)]
+pub fn err_restart_admin(code: isize) -> String {
+    format!("Riavvio come amministratore non riuscito o annullato (codice {code}).")
+}
 
 pub fn err_disk_unreadable(path: &str) -> String {
     format!("Impossibile leggere la capienza del disco per {path}.")

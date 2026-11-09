@@ -136,7 +136,7 @@ fn group_by_size(
         let Ok(entries) = fs::read_dir(&dir) else { continue };
         for entry in entries.flatten() {
             let Ok(kind) = entry.file_type() else { continue };
-            if !options.include_hidden && entry.file_name().to_string_lossy().starts_with('.') {
+            if !options.include_hidden && is_hidden(&entry) {
                 continue;
             }
             let path = entry.path();
@@ -146,7 +146,7 @@ fn group_by_size(
                 }
             } else if kind.is_file() {
                 let Ok(metadata) = entry.metadata() else { continue };
-                if metadata.len() < min_size || !first_sighting(&metadata, &mut seen_inodes) {
+                if metadata.len() < min_size || !first_sighting(&path, &metadata, &mut seen_inodes) {
                     continue;
                 }
                 progress.done.fetch_add(1, Ordering::Relaxed);
@@ -160,14 +160,50 @@ fn group_by_size(
 
 /// Falso se il file è un altro nome di un inode già visto (hard link).
 #[cfg(unix)]
-fn first_sighting(metadata: &fs::Metadata, seen: &mut HashSet<(u64, u64)>) -> bool {
+fn first_sighting(_path: &Path, metadata: &fs::Metadata, seen: &mut HashSet<(u64, u64)>) -> bool {
     use std::os::unix::fs::MetadataExt;
     metadata.nlink() <= 1 || seen.insert((metadata.dev(), metadata.ino()))
 }
 
-#[cfg(not(unix))]
-fn first_sighting(_metadata: &fs::Metadata, _seen: &mut HashSet<(u64, u64)>) -> bool {
+/// Su Windows l'identità `(volume, indice file)` e il numero di link si leggono solo da un handle aperto.
+#[cfg(windows)]
+fn first_sighting(path: &Path, _metadata: &fs::Metadata, seen: &mut HashSet<(u64, u64)>) -> bool {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION};
+
+    let Ok(file) = fs::File::open(path) else { return true };
+    // SAFETY: l'handle appartiene a `file`, vivo per la chiamata; la struttura è scritta solo dall'API.
+    let info = unsafe {
+        let mut info: BY_HANDLE_FILE_INFORMATION = std::mem::zeroed();
+        if GetFileInformationByHandle(file.as_raw_handle() as _, &mut info) == 0 {
+            return true;
+        }
+        info
+    };
+    let index = (u64::from(info.nFileIndexHigh) << 32) | u64::from(info.nFileIndexLow);
+    info.nNumberOfLinks <= 1 || seen.insert((u64::from(info.dwVolumeSerialNumber), index))
+}
+
+#[cfg(not(any(unix, windows)))]
+fn first_sighting(_path: &Path, _metadata: &fs::Metadata, _seen: &mut HashSet<(u64, u64)>) -> bool {
     true
+}
+
+/// Nascosto: nome con il punto, o attributo "nascosto" su Windows.
+fn is_hidden(entry: &fs::DirEntry) -> bool {
+    entry.file_name().to_string_lossy().starts_with('.') || has_hidden_attribute(entry)
+}
+
+#[cfg(windows)]
+fn has_hidden_attribute(entry: &fs::DirEntry) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    const FILE_ATTRIBUTE_HIDDEN: u32 = 0x2;
+    entry.metadata().is_ok_and(|metadata| metadata.file_attributes() & FILE_ATTRIBUTE_HIDDEN != 0)
+}
+
+#[cfg(not(windows))]
+fn has_hidden_attribute(_entry: &fs::DirEntry) -> bool {
+    false
 }
 
 /// Divide ogni gruppo per hash del contenuto (`limit` byte, o tutto) e scarta i gruppi rimasti da uno.
