@@ -219,3 +219,65 @@ pub fn junk_progress(done: usize, total: usize) -> String {
 pub fn junk_cleaned(count: usize, size: &str) -> String {
     format!("Junk Cleaner: {count} voci spostate nel Cestino, recuperati {size}")
 }
+
+pub const BTN_DUPLICATES: &str = "Duplicati…";
+pub const DUP_TITLE: &str = "Duplicate Finder";
+pub const DUP_INTRO: &str = "Cerca file identici (stessa dimensione e stesso contenuto) nella cartella scansionata.";
+pub const DUP_ROOT: &str = "Cartella:";
+pub const DUP_MIN_SIZE: &str = "Dimensione minima (MB):";
+pub const DUP_HIDDEN: &str = "Includi file nascosti";
+pub const BTN_DUP_SEARCH: &str = "Cerca duplicati";
+pub const BTN_DUP_AGAIN: &str = "Cerca di nuovo";
+pub const DUP_APFS_NOTE: &str =
+    "I cloni APFS (copy-on-write) e gli hard link non sono rilevati come duplicati: condividono già lo spazio.";
+pub const DUP_LISTING: &str = "Elenco dei file…";
+pub const DUP_EMPTY: &str = "Nessun duplicato trovato.";
+pub const DUP_PARTIAL: &str = "Ricerca interrotta: nessun risultato.";
+pub const BTN_DUP_KEEP_NEWEST: &str = "Tieni il più recente";
+pub const BTN_DUP_SELECT_NONE: &str = "Deseleziona";
+pub const BTN_DUP_CLEAN: &str = "Sposta nel Cestino le copie selezionate";
+pub const BTN_DUP_CONFIRM: &str = "Sposta nel Cestino";
+pub const DUP_ONE_KEPT: &str = "Almeno una copia per gruppo resta sempre non selezionata.";
+pub const DUP_FAILED_HEADER: &str = "Non spostati:";
+pub const ERR_DUPLICATES_PANIC: &str = "La ricerca dei duplicati si è interrotta per un errore interno";
+pub const ERR_DUPLICATES_NO_KEEPER: &str = "nessuna copia da tenere trovata: file non spostato";
+
+pub fn dup_hashing(stage: &str, done: u64, total: u64) -> String {
+    format!("{stage}: {done} di {total} file")
+}
+
+pub fn dup_listing(found: u64) -> String {
+    format!("Elenco dei file: {found} trovati…")
+}
+
+pub const DUP_STAGE_PARTIAL: &str = "Confronto rapido";
+pub const DUP_STAGE_FULL: &str = "Verifica del contenuto";
+
+pub fn dup_summary(groups: usize, reclaimable: &str) -> String {
+    format!("{groups} gruppi di duplicati — recuperabili {reclaimable}")
+}
+
+pub fn dup_unreadable(count: usize) -> String {
+    format!("{count} file non leggibili esclusi dai gruppi")
+}
+
+pub fn dup_group_title(copies: usize, size: &str) -> String {
+    format!("{copies} copie da {size}")
+}
+
+pub fn dup_selected(count: usize, size: &str) -> String {
+    format!("Selezionate: {count} copie — recuperabili {size}")
+}
+
+pub fn dup_confirm(count: usize, size: &str) -> String {
+    let what = if count == 1 { "1 copia".to_string() } else { format!("{count} copie") };
+    format!("Spostare nel Cestino {what} ({size})? Una copia per gruppo resta al suo posto. Si possono ripristinare dal Cestino.")
+}
+
+pub fn dup_progress(done: usize, total: usize) -> String {
+    format!("Spostamento nel Cestino: {done} di {total}")
+}
+
+pub fn duplicates_cleaned(count: usize, size: &str) -> String {
+    format!("Duplicate Finder: {count} copie spostate nel Cestino, recuperati {size}")
+}

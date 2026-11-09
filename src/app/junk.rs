@@ -89,7 +89,7 @@ impl Default for JunkState {
 
 impl MacDirViewsApp {
     pub fn can_open_junk(&self) -> bool {
-        !self.is_scanning() && !self.is_deleting() && !self.junk.is_busy()
+        !self.is_scanning() && !self.is_deleting() && !self.junk.is_busy() && !self.duplicates.is_busy()
     }
 
     /// Apre il dialog e avvia subito la ricerca nella Home.
