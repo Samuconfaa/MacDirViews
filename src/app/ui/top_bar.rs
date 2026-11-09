@@ -1,6 +1,7 @@
 use eframe::egui;
 
 use crate::app::MacDirViewsApp;
+use crate::scanner::export::ExportFormat;
 use crate::strings;
 use crate::system::protection;
 use crate::utils::format::fmt_size;
@@ -87,6 +88,22 @@ fn disk_row(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
         }
         if ui.add_enabled(app.can_open_duplicates(), egui::Button::new(strings::BTN_DUPLICATES)).clicked() {
             app.open_duplicates();
+        }
+        ui.add_enabled_ui(app.can_export(), |ui| {
+            ui.menu_button(strings::BTN_EXPORT, |ui| {
+                if ui.button(strings::MENU_EXPORT_CSV).clicked() {
+                    ui.close_menu();
+                    app.export_scan(ExportFormat::Csv);
+                }
+                if ui.button(strings::MENU_EXPORT_JSON).clicked() {
+                    ui.close_menu();
+                    app.export_scan(ExportFormat::Json);
+                }
+            });
+        });
+        let can_compare = app.scan_root.is_some() && !app.is_scanning();
+        if ui.add_enabled(can_compare, egui::Button::new(strings::BTN_COMPARE)).clicked() {
+            app.open_compare();
         }
         #[cfg(windows)]
         if !app.is_admin

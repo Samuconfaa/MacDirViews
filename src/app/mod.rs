@@ -1,4 +1,5 @@
 pub mod actions;
+pub mod archive;
 pub mod block;
 pub mod duplicates;
 pub mod filter;
@@ -155,6 +156,7 @@ pub struct MacDirViewsApp {
 
     pub junk: junk::JunkState,
     pub duplicates: duplicates::DuplicatesState,
+    pub archive: archive::ArchiveState,
 }
 
 impl MacDirViewsApp {
@@ -204,6 +206,7 @@ impl MacDirViewsApp {
             repaint_ctx: None,
             junk: junk::JunkState::new(),
             duplicates: duplicates::DuplicatesState::new(),
+            archive: archive::ArchiveState::new(),
         }
     }
 

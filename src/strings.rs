@@ -288,3 +288,83 @@ pub fn dup_progress(done: usize, total: usize) -> String {
 pub fn duplicates_cleaned(count: usize, size: &str) -> String {
     format!("Duplicate Finder: {count} copie spostate nel Cestino, recuperati {size}")
 }
+
+// Export, cache e confronto
+pub const BTN_EXPORT: &str = "Esporta…";
+pub const MENU_EXPORT_CSV: &str = "CSV…";
+pub const MENU_EXPORT_JSON: &str = "JSON…";
+pub const BTN_COMPARE: &str = "Confronta…";
+pub const BTN_COMPARE_RUN: &str = "Confronta";
+pub const BTN_EXPORT_CHANGES: &str = "Esporta differenze (CSV)…";
+pub const EXPORT_TITLE: &str = "Esporta la scansione";
+pub const EXPORT_CHANGES_TITLE: &str = "Esporta le differenze";
+pub const CMP_TITLE: &str = "Confronto tra scansioni";
+pub const CMP_INTRO: &str = "Scegli due scansioni della stessa cartella: la prima è il punto di partenza.";
+pub const CMP_BEFORE: &str = "Prima:";
+pub const CMP_AFTER: &str = "Dopo:";
+pub const CMP_CURRENT: &str = "Scansione corrente";
+pub const CMP_COMPUTING: &str = "Confronto in corso…";
+pub const CMP_SAME: &str = "Scegli due scansioni diverse.";
+pub const CMP_NONE: &str = "Nessuna differenza tra le due scansioni.";
+pub const CMP_FILTER_ALL: &str = "Tutte";
+pub const CMP_FILTER_NEW: &str = "Nuove";
+pub const CMP_FILTER_REMOVED: &str = "Rimosse";
+pub const CMP_FILTER_GROWN: &str = "Cresciute";
+pub const CMP_FILTER_SHRUNK: &str = "Diminuite";
+pub const CMP_KIND_NEW: &str = "nuova";
+pub const CMP_KIND_REMOVED: &str = "rimossa";
+pub const CMP_KIND_GROWN: &str = "cresciuta";
+pub const CMP_KIND_SHRUNK: &str = "diminuita";
+pub const CMP_NEED_TWO: &str = "Servono almeno due scansioni della stessa cartella: completane un'altra.";
+
+pub fn cache_io_error(detail: &str) -> String {
+    format!("errore di lettura o scrittura ({detail})")
+}
+
+pub fn cache_wrong_version(version: u32) -> String {
+    format!("formato versione {version} non supportato")
+}
+
+pub fn cache_corrupt(detail: &str) -> String {
+    format!("file danneggiato ({detail})")
+}
+
+pub fn cache_ignored(reason: &str) -> String {
+    format!("Cache ignorata: {reason}")
+}
+
+pub fn cache_not_saved(reason: &str) -> String {
+    format!("Scansione non salvata in cache: {reason}")
+}
+
+pub fn from_cache(date: &str, nodes: usize) -> String {
+    format!("Da cache: scansione del {date}, {nodes} elementi. Riscansiona per aggiornare.")
+}
+
+pub fn exported(count: usize, path: &str) -> String {
+    format!("Esportati {count} elementi in {path}")
+}
+
+pub fn export_failed(reason: &str) -> String {
+    format!("Esportazione non riuscita: {reason}")
+}
+
+pub fn changes_exported(count: usize, path: &str) -> String {
+    format!("Esportate {count} differenze in {path}")
+}
+
+pub fn cmp_load_failed(reason: &str) -> String {
+    format!("Confronto non riuscito: {reason}")
+}
+
+pub fn cmp_source_label(date: &str, nodes: usize) -> String {
+    format!("{date} — {nodes} elementi")
+}
+
+pub fn cmp_totals(before: &str, after: &str, delta: &str) -> String {
+    format!("Totale: {before} → {after} ({delta})")
+}
+
+pub fn cmp_truncated(shown: usize, total: usize) -> String {
+    format!("Mostrate le prime {shown} di {total} differenze (le più grandi). L'esportazione le contiene tutte.")
+}
