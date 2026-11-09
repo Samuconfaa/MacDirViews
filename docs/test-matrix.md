@@ -269,6 +269,19 @@ Nessuna macchina né display Linux: compilazione, clippy e test girano in un con
 
 ---
 
+## Area: F14 — CI, bundle e README (it-13)
+
+| ID | Caso | Precondizioni | Passi | Atteso | Esito | Note |
+|----|------|---------------|-------|--------|-------|------|
+| TC-F14-01 | CI su tre sistemi | branch pushato su GitHub | build, clippy `-D warnings`, test su macOS, Windows, Ubuntu | tre job verdi | ✅ | esito riferito dall'utente (repo privato); due correzioni a test dipendenti dal sistema prima del verde |
+| TC-F14-02 | Bundle macOS | `cargo-bundle` | `cargo bundle --release` | `MacDirViews.app` con icona e `.dmg` valido | ✅ | `hdiutil verify` ok; Info.plist con `dev.confa.macdirviews` |
+| TC-F14-03 | Avvio e scansione dal bundle | `.app` del bundle | percorso vuoto, poi cartella di prova | errore in italiano, poi treemap (65 file, 44,3 MB) | ✅ | |
+| TC-F14-04 | Icona arrotondata | bundle | resa dell'icona del Finder; Dock con l'app in esecuzione | bordi arrotondati | 🔄 | resa Finder ✅; Dock dal vivo non visto (screenshot a schermo intero lo nasconde); causa trovata: icona runtime quadrata, rimossa su macOS |
+| TC-F14-05 | Release su tag | tag `v*` | push di un tag | `.dmg`, `.zip`, `.tar.gz` nella Release | 🔄 | non eseguito: un tag pubblica una release |
+| TC-F14-06 | README veritiero | README | confronto di ogni affermazione con spec e codice | nessuna funzione promessa e non implementata | ✅ | due affermazioni non verificate rimosse |
+
+---
+
 ## Test di regressione
 
 <!-- Questo elenco cresce ad ogni iterazione.
@@ -298,3 +311,4 @@ Nessuna macchina né display Linux: compilazione, clippy e test girano in un con
 | it-10 | 10 (F11) + REG | 1 | 0 | 9 | 🔄: tutto il comportamento Windows (nessuna macchina); regressione macOS: avvio, capienza disco, Volumi, scansione, duplicati (nascosti esclusi) ✅ |
 | it-11 | 17 (F12) + REG | 15 | 0 | 2 | 🔄: export su volume pieno, elenco oltre 500 righe; regressione: avvio, scansione, treemap, filtri e barra disco ✅; non rieseguiti Junk Cleaner, eliminazione, duplicati e sync live (codice non toccato) |
 | it-12 | 13 (F13) + REG | 9 | 0 | 4 | 🔄: dischi montati reali, `xdg-open`, Cestino freedesktop, GUI su Linux (nessun desktop); test Linux in container; regressione macOS: avvio, scansione, treemap, Volumi, Junk Cleaner, Apri nel Finder ✅ |
+| it-13 | 6 (F14) + REG | 4 | 0 | 2 | 🔄: icona nel Dock dal vivo, release su tag; CI verde su macOS/Windows/Ubuntu; regressione: avvio, scansione, treemap, filtri dal bundle ✅ |

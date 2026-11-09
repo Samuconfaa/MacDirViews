@@ -51,6 +51,16 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 ### Corretto
 -
 
+- CI su GitHub Actions (macOS, Windows, Ubuntu: build, clippy, test) e workflow di rilascio su tag (`.dmg`, `.zip`, `.tar.gz`, non ancora eseguito)
+- Bundle macOS con `cargo bundle --release` (`MacDirViews.app` e `.dmg`) e icona `assets/icon.icns`
+- README in italiano con installazione, nota Gatekeeper (`xattr -cr`), build, Accesso completo al disco e limitazioni
+
+### Modificato
+- Su macOS il Dock usa l'icona del bundle (con i bordi arrotondati del sistema) invece di un quadrato impostato a runtime; su Windows e Linux l'icona ha gli angoli arrotondati
+
+### Corretto
+- Test dipendenti dal sistema (separatore dei percorsi, utente root, dimensione su Windows): ora passano anche su Windows
+
 ### Rimosso
 - Harness da riga di comando di it-01 (sostituito dalla finestra)
 

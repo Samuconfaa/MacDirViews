@@ -237,6 +237,7 @@ Nessun co-autore automatico nei commit.
 - **File da modificare**: `Cargo.toml` (metadata bundle), `README.md`, `docs/changelog.md`
 - **Risultato verificabile**: CI verde su tre sistemi; `cargo bundle --release` produce `MacDirViews.app` con icona
 - **Dipendenze**: Iterazioni 1–12
+- **Esito**: completata il 09/11/2026; CI verde su tre sistemi, bundle con icona provato; release su tag e icona nel Dock dal vivo ancora 🔄
 
 ---
 
