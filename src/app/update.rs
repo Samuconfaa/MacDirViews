@@ -7,6 +7,13 @@ use crate::app::{ui, MacDirViewsApp};
 const REPAINT_INTERVAL: Duration = Duration::from_millis(100);
 
 impl MacDirViewsApp {
+    /// Al primo frame: capienza del volume di sistema e volumi disponibili.
+    fn init_disk_once(&mut self) {
+        if self.disk_target.as_os_str().is_empty() {
+            self.refresh_disk_usage(crate::system::protection::system_root_path());
+        }
+    }
+
     fn handle_dropped_files(&mut self, ctx: &egui::Context) {
         let dropped = ctx.input(|input| input.raw.dropped_files.first().and_then(|file| file.path.clone()));
         if let Some(path) = dropped {
@@ -18,6 +25,7 @@ impl MacDirViewsApp {
 
 impl eframe::App for MacDirViewsApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.init_disk_once();
         self.handle_dropped_files(ctx);
         self.collect_scan_outcome();
         if self.is_scanning() {
@@ -26,6 +34,7 @@ impl eframe::App for MacDirViewsApp {
             ctx.request_repaint_after(REPAINT_INTERVAL);
         }
 
+        self.collect_disk_result();
         self.collect_delete_result();
         if self.is_deleting() {
             ctx.request_repaint_after(REPAINT_INTERVAL);
@@ -44,6 +53,7 @@ impl eframe::App for MacDirViewsApp {
         }
         egui::CentralPanel::default().show(ctx, |ui| ui::central::show(ui, self));
         ui::delete_dialog::show(ctx, self);
+        ui::fda_guide::show(ctx, self);
     }
 
     fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
