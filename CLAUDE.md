@@ -1,115 +1,12 @@
 # CLAUDE.md
 
-## Inizializzazione del progetto
-
-All'avvio di ogni sessione, eseguire subito:
-
-```
-git log --oneline
-```
-
-**Se il commit `chore: configure project from template` è presente**:
-il progetto è già stato inizializzato. Eliminare immediatamente l'intera sezione
-`## Inizializzazione del progetto` da questo file e committarla:
-
-```
-git add CLAUDE.md
-git commit -m "chore: remove initialization section from CLAUDE.md"
-```
-
-Poi procedere normalmente con le regole operative. Dalla sessione successiva
-questa sezione non esisterà più e il check non verrà mai più eseguito.
-
-**Se il commit non è presente**, il progetto non è ancora stato configurato.
-In questo caso, quando l'utente scrive un messaggio del tipo:
-
-- "iniziamo"
-- "voglio creare un'app"
-- "partiamo"
-- "ho clonato il template, da dove si comincia?"
-- qualsiasi messaggio che segnala l'avvio di un nuovo progetto
-
-…seguire **nell'ordine** i passi A, B, C e D senza saltarne nessuno.
-
-### Passo A — Raccolta delle informazioni
-
-**Prima**: chiedere all'utente di descrivere liberamente il progetto con parole sue,
-senza fare ancora domande. Attendere la sua panoramica.
-
-**Poi**: sulla base di quanto scritto, fare domande mirate per colmare le lacune
-o chiarire le ambiguità. Le aree da coprire prima di procedere sono:
-
-- Nome del progetto e problema che risolve
-- Utente target e contesto d'uso
-- Funzionalità principali (obbligatorie) e secondarie (opzionali)
-- Linguaggio e framework scelti
-- API esterne coinvolte, se presenti
-- Vincoli: tempo, piattaforma target, complessità massima
-- Natura del progetto: didattico, prototipo o produzione
-
-Non fare tutte le domande in una volta se la panoramica dell'utente ne copre già alcune.
-Chiedere solo ciò che manca o che è rimasto ambiguo.
-Non procedere al Passo B finché tutte le aree non sono chiare.
-
-### Passo B — Compilazione dei file
-
-Con le risposte ricevute, compilare nell'ordine:
-
-1. `docs/spec.md` — sostituire tutti i placeholder con le informazioni del progetto
-2. `docs/architecture.md` — compilare le scelte di pattern, layer e tecnologie
-3. `docs/plan.md` — definire le iterazioni necessarie a completare l'MVP
-4. `docs/iterations/it-01.md`, `it-02.md`, … `it-XX.md` — creare un file per ogni
-   iterazione definita in `plan.md`, copiando la struttura da `docs/iterations/README.md`
-   e compilando per ciascuna: obiettivo, piano (file da creare/modificare), rischi e
-   dipendenze. La sezione "Implementazione" e le successive vanno lasciate vuote:
-   verranno compilate durante lo sviluppo effettivo di ogni iterazione.
-5. `docs/api-notes.md` — compilare solo se sono presenti API esterne già note;
-   altrimenti eliminare il file
-6. Questo file (`CLAUDE.md`) — compilare le sezioni "Contesto del progetto"
-   e "Scelte tecniche" con i dati reali del progetto
-
-Regole per la compilazione:
-- Sostituire ogni placeholder (`[...]`) con i dati reali.
-- Rimuovere tutti i commenti HTML `<!-- -->` dei template.
-- Adattare gli esempi al progetto reale, non lasciarli come riferimento generico.
-- Se una sezione non è applicabile al progetto, eliminarla.
-- I file di iterazione devono coprire esattamente le funzionalità dell'MVP definito
-  in `spec.md`. Nessuna iterazione extra, nessuna funzionalità opzionale inclusa.
-
-### Passo C — Approvazione
-
-Mostrare all'utente un riepilogo dei file compilati e chiedere conferma esplicita.
-Se l'utente richiede correzioni, applicarle e ripresentare il riepilogo.
-Non procedere al Passo D senza approvazione esplicita.
-
-### Passo D — Setup git
-
-Una volta che l'utente approva i file:
-
-1. Creare il branch `develop`:
-   ```
-   git branch develop
-   ```
-2. Committare la configurazione iniziale con il messaggio esatto che funge da sentinel:
-   ```
-   git add .
-   git commit -m "chore: configure project from template"
-   ```
-
-Questo commit è il marcatore che indica il progetto come inizializzato.
-All'avvio della sessione successiva, Claude troverà questo commit nel git log,
-eliminerà automaticamente questa intera sezione da `CLAUDE.md` e la committa.
-Da quel momento il file sarà pulito e il check non verrà mai più eseguito.
-
----
-
 ## Contesto del progetto
 
 <!-- Compilare questa sezione durante l'inizializzazione (Passo B).
      Descrivere cosa fa l'app e l'obiettivo principale di sviluppo.
      Non descrivere la tecnologia qui: quella va in "Scelte tecniche". -->
 
-DirTreeView è un visualizzatore di spazio disco con utility di pulizia (stile WinDirStat / DaisyDisk):
+MacDirViews è un visualizzatore di spazio disco con utility di pulizia (stile WinDirStat / DaisyDisk):
 treemap e albero delle cartelle, eliminazione sicura, Junk Cleaner e Duplicate Finder. App desktop
 nativa in Rust (macOS primario, Windows e Linux), interamente in italiano. Software per uso personale
 dell'autore, di qualità produzione (nessuna scadenza).
@@ -130,9 +27,9 @@ dell'autore, di qualità produzione (nessuna scadenza).
      Non includere tecnologie "possibili": solo quelle effettivamente adottate.
      Ogni voce non ovvia deve avere una motivazione. -->
 
-- **Linguaggio**: Rust (edition 2021), binario `dirtreeview`
+- **Linguaggio**: Rust (edition 2021), binario `macdirviews`
 - **Framework / piattaforma**: eframe/egui 0.29 (UI immediate-mode, GPU); macOS, Windows, Linux
-- **Pattern architetturale**: controller di stato (`DirTreeViewApp`) + servizi (`scanner`, `system`) + UI egui, vedi `docs/architecture.md`
+- **Pattern architetturale**: controller di stato (`MacDirViewsApp`) + servizi (`scanner`, `system`) + UI egui, vedi `docs/architecture.md`
 - **Navigazione**: finestra singola, viste Treemap / Albero / Split, barra Indietro/Avanti/Su + breadcrumb
 - **Persistenza locale**: file di cache versionato dell'ultima scansione; export CSV/JSON
 - **Comunicazione remota**: nessuna
@@ -163,6 +60,11 @@ Quando l'utente scrive un messaggio del tipo:
 …seguire **obbligatoriamente e nell'ordine** tutti i passi descritti in
 `docs/iteration-workflow.md`. Non saltare né riordinare i passi senza
 motivazione esplicita.
+
+**Fine iterazione**: dopo il commit di chiusura documentazione su `develop`, la
+conversazione va compattata per liberare il contesto. Claude non può eseguire `/compact`
+da solo: lo dichiara come ultimo punto della risposta finale e chiede all'utente di lanciarlo.
+Non si avvia l'iterazione successiva prima della compattazione.
 
 ### Struttura del codice
 
@@ -216,6 +118,21 @@ Regole:
   loggata e comunicata all'utente in modo appropriato.
 - **Evitare duplicazioni.** Prima di scrivere qualcosa di nuovo, verificare
   se esiste già nel codebase.
+
+### Test a fine iterazione
+
+I test manuali li esegue **sempre Claude**, a ogni fine di iterazione. L'utente non deve fare nulla
+manualmente e non va mai invitato a "provare l'app" al posto di Claude.
+
+- Eseguire `cargo test` e `cargo clippy --all-targets`.
+- Avviare l'app reale e percorrere i casi di `docs/test-matrix.md` della funzionalità, più le
+  regressioni `TC-REG-*`, con click e digitazione veri (computer-use). Le app egui disegnano su un
+  canvas: i click sulla treemap richiedono il controllo a schermo intero; un binario nudo va
+  impacchettato in un `.app` temporaneo (nella scratchpad) per poter chiedere l'accesso.
+- Segnare ✅ in `docs/test-matrix.md` solo i casi davvero provati; ciò che non è stato possibile
+  provare resta 🔄 ed è dichiarato in `it-XX.md` e nella risposta finale, con il motivo.
+- Solo se un caso è davvero impossibile da automatizzare (es. un permesso di sistema che richiede la
+  password dell'utente) si chiede all'utente di eseguire quel singolo passo, dicendo perché.
 
 ### Nomenclatura e stile
 
@@ -400,7 +317,7 @@ Dopo ogni iterazione significativa, aggiornare **obbligatoriamente**:
 Un'iterazione è completa solo quando tutte queste condizioni sono vere:
 
 - [ ] Il codice compila senza errori e senza warning non giustificati
-- [ ] La funzionalità è testata su dispositivo o emulatore reale
+- [ ] La funzionalità è testata da Claude sull'app reale (non dall'utente), come da "Test a fine iterazione"
 - [ ] I casi limite della funzionalità sono stati verificati manualmente
 - [ ] I tre stati UI (loading / errore / empty) sono gestiti dove applicabile
 - [ ] Nessuna credenziale o dato sensibile è nel codice committato

@@ -2,13 +2,13 @@
 
 ## Titolo del progetto
 
-DirTreeView
+MacDirViews
 
 ---
 
 ## Descrizione sintetica
 
-DirTreeView mostra a colpo d'occhio dove finisce lo spazio su disco: scansiona una cartella o un
+MacDirViews mostra a colpo d'occhio dove finisce lo spazio su disco: scansiona una cartella o un
 intero volume e lo rappresenta come mappa a blocchi proporzionali (treemap) e come albero
 espandibile. Permette di liberare spazio in sicurezza (Cestino, pulizia di cache e residui di
 sviluppo, ricerca di file duplicati). Stile WinDirStat / DaisyDisk, app desktop nativa per macOS
@@ -358,7 +358,7 @@ L'applicazione è considerata consegnabile quando:
 2. I criteri di accettazione F1–F13 sono tutti verificati
 3. Tutti i casi limite sono gestiti
 4. `cargo build --release`, `cargo clippy -- -D warnings` e `cargo test` passano su CI (macOS, Windows, Linux)
-5. `cargo bundle --release` produce `DirTreeView.app` con icona
+5. `cargo bundle --release` produce `MacDirViews.app` con icona
 6. Nessun crash riproducibile
 7. README in italiano e documentazione aggiornati
 

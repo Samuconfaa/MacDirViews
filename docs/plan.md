@@ -2,7 +2,7 @@
 
 ## Titolo del progetto
 
-DirTreeView
+MacDirViews
 
 ---
 
@@ -17,7 +17,7 @@ export/cache/confronto → Linux → CI e README.
 
 ## Architettura prevista
 
-- **Pattern**: immediate-mode UI (egui) con controller di stato (`DirTreeViewApp`) e servizi separati
+- **Pattern**: immediate-mode UI (egui) con controller di stato (`MacDirViewsApp`) e servizi separati
 - **Navigazione**: finestra singola con modalità (Treemap / Albero / Split) e barra stile browser (Indietro/Avanti/Su/breadcrumb)
 - **Layer principali**: `app/ui` → `app` (stato + azioni) → `scanner` / `system` → modelli (`DirTree`, `Block`)
 - **Persistenza locale**: file di cache versionato per l'ultima scansione; export CSV/JSON
@@ -61,16 +61,16 @@ recente stabile compatibile, verificata con `cargo` al momento dell'aggiunta e r
 |-----------|---------|-------|--------------------------|-------------|------------|
 | `eframe` | 0.29 | finestra e UI immediate-mode (egui) | Obbligatoria | UI nativa GPU senza web runtime | it-02 |
 | `rfd` | 0.15 | dialog di scelta cartella nativo | Obbligatoria | nessuna alternativa built-in | it-02 |
-| `dirs` | ultima stabile | home e directory cache | Obbligatoria | sostituisce `dirs-next` (non mantenuto) | it-01 |
+| `dirs` | — | home e directory cache | Non usata | sostituita da `std::env` (home) e variabili d'ambiente per la cache; mai aggiunta | — |
 | `rayon` | 1.10 | parallelismo scansione/duplicati | Obbligatoria | work-stealing già pronto | it-01 |
 | `crossbeam-channel` | 0.5 | coda di directory MPMC del walker | Obbligatoria | `std::mpsc` non è multi-consumatore | it-01 |
 | `parking_lot` | ultima stabile | `Mutex` senza poisoning | Obbligatoria | nessun `unwrap()` sui lock | it-01 |
 | `libc` | ultima stabile | `statvfs`, `geteuid` (unix) | Obbligatoria | API native senza processi esterni | it-06 |
 | `trash` | ultima stabile | Cestino cross-platform | Obbligatoria | niente osascript/PowerShell | it-04 |
 | `notify` | ultima stabile | watcher FSEvents/inotify | Obbligatoria | sync live; debounce scritto a mano | it-07 |
-| `blake3` | 1 (feature `rayon`, `mmap`) | hash dei duplicati | Obbligatoria | veloce, 256 bit | it-09 |
+| `blake3` | 1 (feature predefinite: nessun `rayon`/`mmap`) | hash dei duplicati | Obbligatoria | veloce, 256 bit; thread std e letture a blocchi con annullamento | it-09 |
 | `windows-sys` | ultima stabile | `GetDiskFreeSpaceExW`, elevazione (solo Windows) | Obbligatoria su Windows | API native | it-10 |
-| `serde` + formato | da decidere | cache e export JSON | Da decidere | valutare scrittura manuale vs `serde` + `serde_json` | it-11 (approvazione dedicata) |
+| `serde` + formato | — | cache e export JSON | Scartata | scrittura manuale (decisione approvata in it-11) | — |
 
 ### Regole per le dipendenze
 
@@ -226,6 +226,7 @@ Nessun co-autore automatico nei commit.
 - **File da creare**: nessuno previsto
 - **File da modificare**: `src/system/{finder,protection,disk,process}.rs`, `src/scanner/junk.rs`
 - **Risultato verificabile**: build, clippy e test passano su Linux; funzioni principali verificate
+- **Esito**: completata il 09/11/2026; build, clippy e test verificati in un container Linux; comportamento sul desktop Linux ancora 🔄 (CI/VM in it-13)
 - **Dipendenze**: Iterazione 10
 
 ### Iterazione 13 — CI, bundle e README
@@ -234,8 +235,16 @@ Nessun co-autore automatico nei commit.
 - **Branch**: `iter/13-ci-readme`
 - **File da creare**: `.github/workflows/{ci,release}.yml`, `assets/icon.icns`
 - **File da modificare**: `Cargo.toml` (metadata bundle), `README.md`, `docs/changelog.md`
-- **Risultato verificabile**: CI verde su tre sistemi; `cargo bundle --release` produce `DirTreeView.app` con icona
+- **Risultato verificabile**: CI verde su tre sistemi; `cargo bundle --release` produce `MacDirViews.app` con icona
 - **Dipendenze**: Iterazioni 1–12
+- **Esito**: completata il 09/11/2026; CI verde su tre sistemi, bundle con icona provato; release su tag e icona nel Dock dal vivo ancora 🔄
+
+### Iterazione 14 — Stop immediato della scansione
+
+- **Obiettivo**: «Ferma» interrompe la scansione anche dentro cartelle enormi
+- **Branch**: `iter/14-stop-scansione`
+- **File da modificare**: `src/scanner/walker.rs`, `tests/scansione.rs`
+- **Esito**: completata il 09/11/2026; blocco sul T7 non riproducibile, Ferma sul T7 ancora 🔄
 
 ---
 
@@ -247,10 +256,10 @@ Nessun co-autore automatico nei commit.
 | RT2 | Contesa sui lock durante scansione/disegno | Media | Alto | batch, copia locale in `refresh()`, nessun lock nel disegno | Aperto |
 | RT3 | Cancellazione di un percorso critico | Bassa | Alto | `is_deletion_forbidden` doppio, Cestino di default, test | Aperto |
 | RT4 | Falsi positivi duplicati | Media | Alto | hash completo, dedup inode, test dedicati | Aperto |
-| RT5 | Nessuna macchina Windows/Linux per verifica manuale | Media | Medio | `cargo check --target`, CI su runner nativi, VM | Aperto |
+| RT5 | Nessuna macchina Windows/Linux per verifica manuale | Media | Medio | `cargo check --target`, container Linux per i test (it-12), CI su runner nativi, VM | Aperto |
 | RT6 | Scope creep | Alta | Medio | scope bloccato in `spec.md` | Aperto |
 | RT7 | Dipendenze aggiunte senza valutazione | Media | Basso | revisione a ogni iterazione | Aperto |
-| RT8 | Formato cache/export (`serde`) non deciso | Media | Basso | decisione esplicita in it-11 | Aperto |
+| RT8 | Formato cache/export (`serde`) non deciso | Media | Basso | decisione esplicita in it-11: formato scritto a mano | Chiuso |
 
 ---
 

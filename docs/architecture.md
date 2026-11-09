@@ -2,7 +2,7 @@
 
 ## Obiettivo di questo documento
 
-Descrivere l'organizzazione tecnica di DirTreeView: i layer, le responsabilità, le regole di
+Descrivere l'organizzazione tecnica di MacDirViews: i layer, le responsabilità, le regole di
 dipendenza e il flusso dei dati. Va aggiornato ogni volta che una decisione architetturale cambia.
 
 ---
@@ -24,7 +24,7 @@ dipendenza e il flusso dei dati. Va aggiornato ogni volta che una decisione arch
 ### Immediate-mode UI con controller di stato
 
 La UI è egui (immediate mode): a ogni frame `update()` ridisegna da zero leggendo lo stato.
-`DirTreeViewApp` è lo stato dell'applicazione e fa da controller (equivalente di ViewModel); le funzioni
+`MacDirViewsApp` è lo stato dell'applicazione e fa da controller (equivalente di ViewModel); le funzioni
 in `app/ui/` sono la presentazione e si limitano a disegnare e a chiamare azioni di `app/actions.rs`.
 Servizi e modelli non conoscono egui.
 
@@ -52,8 +52,8 @@ Servizi e modelli non conoscono egui.
 
 | Componente | Responsabilità | NON deve | Comunica con |
 |-----------|---------------|----------|--------------|
-| **app/ui/** | Disegno di barre, treemap, albero, pannello, dialog; intercetta input | Fare I/O, contenere regole di business | `DirTreeViewApp`, `actions` |
-| **app/mod.rs, update.rs** | Stato (`DirTreeViewApp`), enum di vista/filtro/strumento, ciclo `update()` | Conoscere dettagli di scansione | `actions`, `ui`, risultati dei thread |
+| **app/ui/** | Disegno di barre, treemap, albero, pannello, dialog; intercetta input | Fare I/O, contenere regole di business | `MacDirViewsApp`, `actions` |
+| **app/mod.rs, update.rs** | Stato (`MacDirViewsApp`), enum di vista/filtro/strumento, ciclo `update()` | Conoscere dettagli di scansione | `actions`, `ui`, risultati dei thread |
 | **app/actions.rs** | Avvio/stop scansione, navigazione, eliminazione, sync live, avvio junk/duplicati, `refresh()` | Disegnare | `scanner`, `system` |
 | **app/block.rs, squarify.rs** | Modello `Block`, algoritmo squarified treemap | Conoscere egui o il disco | `app/ui` |
 | **scanner/walker.rs** | Scansione parallela, dimensioni reali, hard link, top file, directory saltate | Conoscere la UI | `tree`, `system/protection` |
@@ -79,12 +79,13 @@ MacDirViews/
 ├── Cargo.toml
 ├── assets/                    ← icon.png, icon.icns
 ├── src/
+│   ├── lib.rs                 ← espone i moduli ai test di integrazione
 │   ├── main.rs                ← NativeOptions + run_native
 │   ├── constants.rs           ← APP_NAME, MAX_BLOCKS = 50, MAX_TOP_FILES = 20
 │   ├── icon.rs
 │   ├── strings.rs             ← tutte le stringhe UI (italiano)
 │   ├── app/
-│   │   ├── mod.rs             ← DirTreeViewApp, ViewMode, AgingFilter, ActiveTool
+│   │   ├── mod.rs             ← MacDirViewsApp, ViewMode, AgingFilter, ActiveTool
 │   │   ├── update.rs
 │   │   ├── actions.rs
 │   │   ├── block.rs
@@ -123,7 +124,7 @@ girano in `std::thread::spawn` (la scansione usa in più `rayon`/`crossbeam`).
 ## Iniezione delle dipendenze
 
 Non esiste un contenitore DI. Le dipendenze sono passate esplicitamente come argomenti: le funzioni dei
-servizi ricevono `Arc` condivisi, flag di cancellazione e callback di avanzamento; `DirTreeViewApp`
+servizi ricevono `Arc` condivisi, flag di cancellazione e callback di avanzamento; `MacDirViewsApp`
 costruisce e possiede lo stato in `new()`. Nessun singleton globale mutabile.
 
 ---
@@ -206,12 +207,12 @@ errore ignorato con `let _ =` senza motivazione; nessun `unwrap()` su valori che
 
 | Dato | Tecnologia scelta | Motivazione | Ciclo di vita |
 |------|------------------|-------------|--------------|
-| Cache ultima scansione | file nella directory cache di sistema (`dirs`), formato versionato | riapertura rapida, base per il confronto | fino a nuova scansione |
+| Archivio delle ultime 5 scansioni per radice | file `.scan` nella directory cache dell'utente (calcolata da variabili d'ambiente), formato testo versionato scritto a mano | riapertura rapida, base per il confronto | fino a nuova scansione |
 | Report esportati | CSV / JSON scelti dall'utente | consultazione esterna | decisi dall'utente |
 
 - Il formato della cache ha un numero di versione; versione diversa o file corrotto → ignorata con messaggio.
 - Nessun accesso diretto allo storage dalla UI: passa dal controller e dai servizi in `scanner/`.
-- Il formato serializzato (dipendenza `serde` o scrittura manuale) sarà deciso nell'iterazione 11, con approvazione esplicita.
+- Formato: testo `MDVSCAN 1` (intestazione `root`/`created`/`nodes`, una riga per nodo), scrittura su file temporaneo e rinomina. Nessuna dipendenza (`serde` scartato); l'export JSON/CSV è scritto a mano.
 
 ---
 
@@ -259,3 +260,16 @@ L'architettura consente di:
 | 08/11/2026 | Set di hard link a shard con `std` invece di `dashmap` | zero dipendenze extra | `dashmap` |
 | 08/11/2026 | UI solo in italiano, stringhe in `strings.rs` | uso personale; scelta dell'autore | i18n IT/EN con locale di sistema |
 | 08/11/2026 | Cloni APFS non deduplicati | non rilevabili con `stat`; documentato | API `clonefile` specifiche |
+| 08/11/2026 | Crate con `lib.rs` + `main.rs`; walker con `std::thread::scope` e `crossbeam` (senza `rayon`); `DirTree` in arena con id `u32` | test di integrazione, meno dipendenze, nessuna mappa dei percorsi | solo binario, `rayon`, `Rc` per nodo |
+| 08/11/2026 | Lo scanner pubblica i nodi nell'albero condiviso a ogni batch; la UI copia al massimo 51 elementi con `refresh()` | treemap live senza copie O(n) né lock durante il disegno | snapshot periodici dell'albero |
+| 08/11/2026 | `system/deletion.rs` con `delete_path` (protezione, `symlink_metadata`, Cestino o rimozione) fuori dalla UI; Cestino via `trash` con `NSFileManager` su macOS | testabile senza UI; evita il permesso di automazione del Finder | `osascript`, logica nel thread in `actions` |
+| 08/11/2026 | `DirTree::remove` stacca il nodo e sottrae la dimensione agli antenati senza compattare l'arena | id stabili per cronologia e selezione, costo O(profondità) | ricompattare l'albero, riscansione |
+| 09/11/2026 | Filtri e classifiche in `app/filter.rs` (`analyze`): un solo passaggio sull'albero produce le dimensioni efficaci per nodo e le classifiche; treemap e albero le leggono da `refresh()` | logica pura e testabile; i filtri agiscono su file, le cartelle sommano i file visibili; nessun lock nel disegno | filtrare nel disegno, filtro per nodo con ricerca ricorsiva |
+| 09/11/2026 | `mtime` salvato in `DirNode` dallo scanner | serve al filtro età e ai file inutilizzati senza rileggere il disco | leggere la data al bisogno |
+| 09/11/2026 | Vista Albero come righe appiattite (`TreeRow`) costruite in `refresh()` con `show_rows` | scorrimento fluido, nessun lock nel disegno, limite a 20 000 righe | disegno ricorsivo con `CollapsingHeader` |
+| 09/11/2026 | Capienza (`statvfs` via `libc`) e volumi calcolati in un thread; il risultato porta il percorso e la UI scarta quelli di un percorso ormai cambiato | `statvfs` su volumi lenti non deve bloccare la UI; niente corse tra scansioni | calcolo nel frame di disegno |
+| 09/11/2026 | Junk Cleaner: `scan_junk` (thread) trova voci per cartella nella Home con marcatori obbligatori (`package.json`, `Cargo.toml`/`CACHEDIR.TAG`) e dimensioni calcolate da un piccolo gruppo di thread senza nuove dipendenze; stato in `JunkState` con fasi esplicite (`JunkPhase`); pulizia solo nel Cestino via `delete_path`, che rivaluta le protezioni | nessuna eliminazione irreversibile, UI mai bloccata | preselezione delle voci sicure; rayon per le dimensioni |
+| 09/11/2026 | Sincronizzazione live: `notify` osserva la radice, un thread aggrega gli eventi (debounce 300 ms, attesa massima 1 s) e `sync_dirs` rilegge solo le cartelle toccate, applicando `DirTree::resync_dir` con lock breve; il watcher si ferma (con join) prima di ogni nuova scansione | niente riscansione, nessun accesso concorrente con lo scanner sugli id dei nodi | riscansione periodica; aggiornamento per singolo evento |
+| 09/11/2026 | Supporto Windows: tutto il codice di piattaforma resta in rami `cfg(windows)` dentro `system/`, `scanner/` e `utils/format.rs`, con utilità Win32 in `system/winutil.rs`; `windows-sys` (solo Windows) per capienza, unità, token UAC, `ShellExecuteW "runas"`, ora locale e identità dei file; lo scanner NON deduplica gli hard link su Windows (servirebbe aprire ogni file), i duplicati sì (solo file ≥ soglia); junction non attraversate perché `FileType::is_dir` di std le tratta come link | nessuna chiamata Win32 fuori da `cfg(windows)`; costo accettabile | aprire ogni file nello scanner; crate `windows` |
+| 09/11/2026 | Duplicate Finder: `find_duplicates` raggruppa per dimensione, esclude gli hard link `(dev, ino)`, scarta con hash parziale (64 KiB) e raggruppa solo con BLAKE3 dell'intero file, letto a blocchi con annullamento; thread std, niente `rayon`/`mmap`; stato in `DuplicatesState` (`DuplicatesPhase`); vincolo "almeno una copia" imposto dalla UI, da `can_clean` e ricontrollato nel thread di pulizia | nessun falso positivo, annullamento fine, nessuna dipendenza oltre `blake3` | feature `rayon`+`mmap` di blake3; confronto byte a byte |
+| 09/11/2026 | Export, archivio e confronto senza `serde`: JSON/CSV scritti a mano, archivio in testo versionato con lettore proprio, directory cache dalle variabili d'ambiente (la dipendenza `dirs`, prevista in piano, non è mai stata aggiunta). Dati da cache in sola lettura (eliminazione bloccata) perché possono non riflettere il disco | zero dipendenze nuove, formato leggibile e verificabile; evitare di cancellare file in base a dati vecchi | `serde` + `serde_json`; archivio binario |
