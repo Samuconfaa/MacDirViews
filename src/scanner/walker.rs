@@ -96,6 +96,9 @@ impl InodeSet {
     }
 }
 
+/// Ogni quante voci di una cartella si controlla il flag di annullamento.
+const CANCEL_CHECK_EVERY: usize = 256;
+
 struct Shared<'a> {
     next_id: AtomicU32,
     pending_dirs: AtomicUsize,
@@ -252,7 +255,11 @@ fn process_dir(task: &DirTask, shared: &Shared, task_tx: &Sender<DirTask>, msg_t
 
     let mut infos = Vec::new();
     let mut subdirs = Vec::new();
-    for entry in entries {
+    for (index, entry) in entries.enumerate() {
+        // Una cartella con milioni di voci non deve ritardare lo stop fino alla fine della lettura.
+        if index % CANCEL_CHECK_EVERY == 0 && shared.cancel.load(Ordering::Relaxed) {
+            break;
+        }
         let entry = match entry {
             Ok(entry) => entry,
             Err(e) => {
