@@ -1,5 +1,6 @@
 pub mod actions;
 pub mod block;
+pub mod filter;
 pub mod squarify;
 pub mod ui;
 pub mod update;
@@ -10,9 +11,12 @@ use std::time::Instant;
 
 use parking_lot::Mutex;
 
-use crate::app::block::TreemapItem;
+use std::collections::HashSet;
+
+use crate::app::block::{TreeRow, TreemapItem};
+use crate::app::filter::{Analysis, Filters};
 use crate::scanner::tree::{DirTree, ROOT_ID};
-use crate::scanner::walker::ScanSummary;
+use crate::scanner::walker::{ScanSummary, SkippedDir};
 use crate::strings;
 use crate::system::deletion::{DeleteMode, DeleteOutcome};
 
@@ -46,6 +50,25 @@ pub struct PendingDelete {
 pub struct DeleteResult {
     pub pending: PendingDelete,
     pub outcome: Result<DeleteOutcome, String>,
+}
+
+/// Modalità della vista centrale.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ViewMode {
+    #[default]
+    Treemap,
+    Tree,
+    Split,
+}
+
+impl ViewMode {
+    pub fn shows_treemap(self) -> bool {
+        self != Self::Tree
+    }
+
+    pub fn shows_tree(self) -> bool {
+        self != Self::Treemap
+    }
 }
 
 /// Una cartella del percorso mostrato nel breadcrumb.
@@ -85,6 +108,17 @@ pub struct MacDirViewsApp {
     pub total_size: u64,
     pub selected: Option<Selection>,
 
+    pub view_mode: ViewMode,
+    pub filters: Filters,
+    /// Dimensioni efficaci e classifiche; `None` finché non servono (scansione senza filtri).
+    pub analysis: Option<Analysis>,
+    pub last_analysis: Option<Instant>,
+    /// Vero se i filtri nascondono tutto il contenuto non vuoto della cartella corrente.
+    pub no_filter_match: bool,
+    pub expanded_tree_nodes: HashSet<u32>,
+    pub tree_rows: Vec<TreeRow>,
+    pub skipped: Vec<SkippedDir>,
+
     pub pending_delete: Option<PendingDelete>,
     pub deleting: Arc<AtomicBool>,
     pub delete_result: Arc<Mutex<Option<DeleteResult>>>,
@@ -113,6 +147,14 @@ impl MacDirViewsApp {
             items: Vec::new(),
             total_size: 0,
             selected: None,
+            view_mode: ViewMode::default(),
+            filters: Filters::default(),
+            analysis: None,
+            last_analysis: None,
+            no_filter_match: false,
+            expanded_tree_nodes: HashSet::new(),
+            tree_rows: Vec::new(),
+            skipped: Vec::new(),
             pending_delete: None,
             deleting: Arc::new(AtomicBool::new(false)),
             delete_result: Arc::new(Mutex::new(None)),
@@ -127,11 +169,20 @@ impl MacDirViewsApp {
         self.deleting.load(std::sync::atomic::Ordering::Acquire)
     }
 
-    /// L'elemento della treemap corrispondente alla selezione, se ancora presente.
-    pub fn selected_item(&self) -> Option<&TreemapItem> {
+    /// Nome e dimensione dell'elemento selezionato, dalla treemap o dall'albero.
+    pub fn selected_info(&self) -> Option<(&str, u64)> {
         match self.selected? {
-            Selection::Node(id) => self.items.iter().find(|item| item.id == Some(id)),
-            Selection::Others => self.items.iter().find(|item| item.id.is_none()),
+            Selection::Node(id) => self
+                .items
+                .iter()
+                .find(|item| item.id == Some(id))
+                .map(|item| (item.name.as_str(), item.size))
+                .or_else(|| {
+                    self.tree_rows.iter().find(|row| row.id == id).map(|row| (row.name.as_str(), row.size))
+                }),
+            Selection::Others => {
+                self.items.iter().find(|item| item.id.is_none()).map(|item| (item.name.as_str(), item.size))
+            }
         }
     }
 }

@@ -1,6 +1,6 @@
 use eframe::egui::{self, RichText};
 
-use crate::app::MacDirViewsApp;
+use crate::app::{MacDirViewsApp, ViewMode};
 use crate::scanner::tree::ROOT_ID;
 use crate::strings;
 
@@ -14,6 +14,16 @@ pub fn show(ui: &mut egui::Ui, app: &mut MacDirViewsApp) {
         }
         if ui.add_enabled(app.current_dir != ROOT_ID, egui::Button::new(strings::BTN_UP)).clicked() {
             app.go_up();
+        }
+        ui.separator();
+        for (mode, label) in [
+            (ViewMode::Treemap, strings::VIEW_TREEMAP),
+            (ViewMode::Tree, strings::VIEW_TREE),
+            (ViewMode::Split, strings::VIEW_SPLIT),
+        ] {
+            if ui.selectable_label(app.view_mode == mode, label).clicked() {
+                app.set_view_mode(mode);
+            }
         }
         ui.separator();
 

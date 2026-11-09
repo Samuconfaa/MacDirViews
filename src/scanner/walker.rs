@@ -67,6 +67,7 @@ struct NodeInfo {
     name: String,
     is_dir: bool,
     own_size: u64,
+    mtime: Option<u64>,
 }
 
 enum Message {
@@ -126,6 +127,12 @@ fn dir_size(metadata: &Metadata) -> u64 {
 #[cfg(not(unix))]
 fn dir_size(_metadata: &Metadata) -> u64 {
     0
+}
+
+/// Data di modifica in secondi dall'epoca Unix, se il filesystem la fornisce.
+fn mtime_secs(metadata: &Metadata) -> Option<u64> {
+    let elapsed = metadata.modified().ok()?.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(elapsed.as_secs())
 }
 
 /// Scansiona `root` in parallelo, scrivendo i nodi nel `tree` condiviso man mano che arrivano
@@ -189,7 +196,8 @@ pub fn scan(
                                 }
                             }
                         }
-                        let node = DirNode::new(info.name, info.parent, info.is_dir, info.own_size);
+                        let node = DirNode::new(info.name, info.parent, info.is_dir, info.own_size)
+                            .with_mtime(info.mtime);
                         tree.insert(info.id, node);
                     }
                 }
@@ -284,6 +292,7 @@ fn process_dir(task: &DirTask, shared: &Shared, task_tx: &Sender<DirTask>, msg_t
             name: entry.file_name().to_string_lossy().into_owned(),
             is_dir,
             own_size,
+            mtime: mtime_secs(&metadata),
         });
         if is_dir {
             subdirs.push(DirTask { path, id });

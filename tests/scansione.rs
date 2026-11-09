@@ -191,3 +191,17 @@ fn l_albero_condiviso_contiene_la_radice_con_il_percorso_scansionato() {
     assert_eq!(result.tree.path_of(0), dir.path());
     assert_eq!(result.tree.node(0).children.len(), 1);
 }
+
+#[test]
+fn i_file_portano_la_data_di_modifica() {
+    let dir = TempDir::new("mtime");
+    write_file(&dir.path().join("recente.txt"), 10);
+    let result = run_scan(dir.path());
+    let file = (0..result.tree.len() as u32)
+        .map(|id| result.tree.node(id))
+        .find(|node| node.name == "recente.txt")
+        .expect("file scansionato");
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+    let mtime = file.mtime.expect("data di modifica presente");
+    assert!(now.abs_diff(mtime) < 120, "mtime = {mtime}, adesso = {now}");
+}
