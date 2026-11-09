@@ -184,6 +184,27 @@ Provato sull'app reale avviata con `HOME` puntato a una Home di prova (scratchpa
 
 ---
 
+## Area: F10 — Duplicate Finder (it-09)
+
+Provato sull'app reale scansionando un volume di prova (immagine disco temporanea `DupTest`, poi smontata) con 3 copie da 2,9 MB, 3 copie da 1,9 MB, due file di pari dimensione e contenuto diverso; la logica ha test in `scanner/duplicates.rs`, `app/duplicates.rs` e `tests/duplicati.rs`.
+
+| ID | Caso | Precondizione | Azione | Esito atteso | Esito | Note |
+|----|------|---------------|--------|--------------|-------|------|
+| TC-F10-01 | Pulsante disabilitato senza scansione | app appena avviata | guarda "Duplicati…" | non cliccabile | ✅ | |
+| TC-F10-02 | Ricerca | scansione completata | "Duplicati…" poi "Cerca duplicati" | 2 gruppi, recuperabili 9,5 MB; `z1`/`z2` (stessa size, contenuto diverso) non raggruppati | ✅ | |
+| TC-F10-03 | Tieni il più recente | gruppi mostrati | "Tieni il più recente" | in ogni gruppo una sola copia non spuntata (la più recente) | ✅ | |
+| TC-F10-04 | Almeno una copia resta | 2 copie spuntate su 3 | prova a spuntare l'ultima | checkbox disabilitata, click ignorato | ✅ | |
+| TC-F10-05 | Annulla conferma | copie spuntate | "Sposta nel Cestino…" poi "Annulla" | torna ai gruppi con la selezione intatta | ✅ | |
+| TC-F10-06 | Eliminazione nel Cestino | come sopra | conferma | 4 copie spostate (9,5 MB), copie tenute ancora al loro posto, albero aggiornato dalla sincronizzazione live | ✅ | cestino del volume (`.Trashes`) |
+| TC-F10-07 | Nessun duplicato | dopo la pulizia | "Cerca di nuovo" | "Nessun duplicato trovato." | ✅ | |
+| TC-F10-08 | Esc chiude | dialog aperto | Esc | dialog chiuso | ✅ | |
+| TC-F10-09 | Hard link esclusi | due nomi dello stesso inode | ricerca | non formano un gruppo | ✅ | solo test automatici (la copia sul volume di prova non conserva gli hard link) |
+| TC-F10-10 | Differenza oltre il blocco parziale | stessa size e stessi primi 64 KiB | ricerca | non raggruppati | ✅ | solo test automatici |
+| TC-F10-11 | Ferma ricerca | ricerca lunga | "Ferma" | nessun risultato con avviso | 🔄 | ricerca di prova troppo rapida; coperto da test di annullamento |
+| TC-F10-12 | File non leggibile | permesso negato | ricerca | file escluso e contato in avviso | 🔄 | non riproducibile senza privilegi |
+
+---
+
 ## Test di regressione
 
 <!-- Questo elenco cresce ad ogni iterazione.
@@ -209,3 +230,4 @@ Provato sull'app reale avviata con `HOME` puntato a una Home di prova (scratchpa
 | it-06 | 8 (F7) | 5 | 0 | 3 | 🔄: badge Admin (serve root), errore capienza nella UI, ricalcolo dopo eliminazione |
 | it-07 | 7 (F8) + REG | 4 | 0 | 3 | 🔄: cartella in vista eliminata, fallback a polling, eliminazione dell'app con watcher attivo |
 | it-08 | 10 (F9) + REG | 8 | 0 | 2 | 🔄: ferma ricerca, voce non spostabile; regressione su Recovery ✅ |
+| it-09 | 12 (F10) + REG | 10 | 0 | 2 | 🔄: ferma ricerca, file non leggibile; regressione: scansione, treemap e sync live ✅ |
