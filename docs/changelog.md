@@ -40,8 +40,11 @@ Il versionamento segue [Semantic Versioning](https://semver.org/lang/it/): `MAJO
 - Archivio delle ultime 5 scansioni complete per cartella (formato testo versionato, nella directory cache dell'utente); l'ultima si riapre all'avvio con data visibile e in sola lettura (eliminazione bloccata finché non si riscansiona)
 - Confronto tra due scansioni della stessa cartella: nuove, rimosse, cresciute e diminuite con delta in byte, filtro per tipo, esportazione CSV delle differenze
 - Cache corrotta o di versione diversa ignorata con messaggio; disco pieno comunicato senza perdere i dati
+- Supporto Linux (compilazione, clippy e test verificati in un container Linux; interfaccia non ancora provata su un desktop Linux): volumi in `/media/<utente>`, `/run/media/<utente>` e `/mnt`, protezioni per `/etc`, `/var`, `/boot`, `/home`… e simili, scansione di `/` senza `/proc`, `/sys`, `/dev`, `/run`, `/media`, `/mnt`, `/snap`
+- Junk Cleaner: cache in `~/.cache` (con `pip` e `yarn` come cache dei pacchetti); `snap` non attraversato
 
 ### Modificato
+- La voce "Apri nel Finder" si chiama "Apri nel file manager" su Linux e "Mostra in Esplora file" su Windows; l'apertura del file manager non lascia più processi zombie
 - App rinominata in MacDirViews
 - Lo scanner scrive i risultati nell'albero condiviso invece di restituirlo a fine scansione
 
