@@ -164,6 +164,11 @@ Quando l'utente scrive un messaggio del tipo:
 `docs/iteration-workflow.md`. Non saltare né riordinare i passi senza
 motivazione esplicita.
 
+**Fine iterazione**: dopo il commit di chiusura documentazione su `develop`, la
+conversazione va compattata per liberare il contesto. Claude non può eseguire `/compact`
+da solo: lo dichiara come ultimo punto della risposta finale e chiede all'utente di lanciarlo.
+Non si avvia l'iterazione successiva prima della compattazione.
+
 ### Struttura del codice
 
 Tutto il codice sorgente va nella cartella `src/` alla root del progetto.
